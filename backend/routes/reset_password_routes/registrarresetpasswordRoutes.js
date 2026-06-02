@@ -103,39 +103,60 @@ router.post("/superadmin-reset-registrar", async (req, res) => {
   const { email } = req.body;
 
   try {
+    if (!email) {
+      return res.status(400).json({
+        message: "Email is required.",
+      });
+    }
+
     const [rows] = await db3.query(
-      `SELECT email FROM user_accounts WHERE email = ? AND role = 'registrar'`,
+      `
+      SELECT email
+      FROM user_accounts
+      WHERE email = ?
+      AND role = 'registrar'
+      `,
       [email]
     );
 
     if (!rows.length) {
-      return res.status(404).json({ message: "Registrar not found." });
+      return res.status(404).json({
+        message: "Registrar not found.",
+      });
     }
 
-    // Generate random password
     const newPassword = Array.from({ length: 8 }, () =>
       String.fromCharCode(Math.floor(Math.random() * 26) + 65)
     ).join("");
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    // Update password
     await db3.query(
-      `UPDATE user_accounts SET password = ? WHERE email = ?`,
+      `
+      UPDATE user_accounts
+      SET password = ?,
+          force_password_change = 1
+      WHERE email = ?
+      `,
       [hashedPassword, email]
     );
 
-    // Get school short term
-    const [settings] = await db3.query(
-      "SELECT short_term FROM company_settings WHERE id = 1"
-    );
+    let shortTerm = "Institution";
 
-    const shortTerm =
-      settings.length > 0 && settings[0].short_term
-        ? settings[0].short_term
-        : "Institution";
+    try {
+      const [settings] = await db3.query(
+        `
+        SELECT short_term
+        FROM company_settings
+        LIMIT 1
+        `
+      );
 
-    // Email config
+      shortTerm = settings?.[0]?.short_term || "Institution";
+    } catch (settingsError) {
+      console.error("Company settings error:", settingsError);
+    }
+
     const transporter = nodemailer.createTransport({
       service: "gmail",
       auth: {
@@ -144,32 +165,42 @@ router.post("/superadmin-reset-registrar", async (req, res) => {
       },
     });
 
-    await transporter.sendMail({
+    const info = await transporter.sendMail({
       from: `"${shortTerm} - Information System" <${process.env.EMAIL_USER}>`,
       to: email,
       subject: "Registrar Password Reset",
       text: `Your new temporary password is: ${newPassword}\n\nPlease change it after logging in.`,
     });
 
-    const { actorId, actorRole } = getAuditActor(req);
-    const roleLabel = formatAuditActorRole(actorRole);
-    await insertResetAuditLog({
-      req,
-      action: "REGISTRAR_PASSWORD_RESET",
-      message: `${roleLabel} (${actorId}) reset password for Registrar (${email}).`,
-    });
+    console.log("Message sent:", info);
 
-    res.json({
+    try {
+      const { actorId, actorRole } = getAuditActor(req);
+
+      await insertResetAuditLog({
+        req,
+        action: "REGISTRAR_PASSWORD_RESET",
+        message:
+          `${formatAuditActorRole(actorRole)} (${actorId}) ` +
+          `reset password for Registrar (${email}).`,
+      });
+    } catch (auditError) {
+      console.error("Audit log error:", auditError);
+    }
+
+    return res.json({
       success: true,
       message: "Password reset successfully. Email sent.",
     });
-
   } catch (err) {
     console.error("Reset registrar error:", err);
-    res.status(500).json({ message: "Internal server error" });
+    console.error(err.stack);
+
+    return res.status(500).json({
+      message: err.message || "Internal server error",
+    });
   }
 });
-
 
 /* ============================================================
    🔹 REGISTRAR: UPDATE STATUS

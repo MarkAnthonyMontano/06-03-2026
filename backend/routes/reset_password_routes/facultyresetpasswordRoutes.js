@@ -1,7 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
 const nodemailer = require("nodemailer");
-const { db3 } = require("../database/database"); // change if needed
+const { db, db3 } = require("../database/database");
 const { insertAuditLogEnrollment } = require("../../utils/auditLogger");
 
 const router = express.Router();
@@ -99,50 +99,28 @@ router.post("/superadmin-get-employee", async (req, res) => {
 ============================================================ */
 router.post("/superadmin-reset-employee", async (req, res) => {
   const { email } = req.body;
-
   try {
-    // Check if employee exists
     const [rows] = await db3.query(
       `SELECT email FROM prof_table WHERE email = ?`,
       [email]
     );
+    if (!rows.length) return res.status(404).json({ message: "Email not found." });
 
-    if (!rows.length) {
-      return res.status(404).json({ message: "Email not found." });
-    }
-
-    // Generate random password (8 uppercase letters)
     const newPassword = Array.from({ length: 8 }, () =>
       String.fromCharCode(Math.floor(Math.random() * 26) + 65)
     ).join("");
-
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    // Update password
+    // ✅ Set force_password_change = 1
     await db3.query(
-      `UPDATE prof_table SET password = ? WHERE email = ?`,
+      `UPDATE prof_table SET password = ?, force_password_change = 1 WHERE email = ?`,
       [hashedPassword, email]
     );
 
-    // Get school short term
-    const [settings] = await db3.query(
-      "SELECT short_term FROM company_settings WHERE id = 1"
-    );
+    const [settings] = await db.query("SELECT short_term FROM company_settings WHERE id = 1");
+    const shortTerm = settings[0]?.short_term || "Institution";
 
-    const shortTerm =
-      settings.length > 0 && settings[0].short_term
-        ? settings[0].short_term
-        : "Institution";
-
-    // Email transport
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
-
+    const transporter = nodemailer.createTransport({ service: "gmail", auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS } });
     await transporter.sendMail({
       from: `"${shortTerm} - Information System" <${process.env.EMAIL_USER}>`,
       to: email,
@@ -151,23 +129,15 @@ router.post("/superadmin-reset-employee", async (req, res) => {
     });
 
     const { actorId, actorRole } = getAuditActor(req);
-    const roleLabel = formatAuditActorRole(actorRole);
-    await insertResetAuditLog({
-      req,
-      action: "FACULTY_PASSWORD_RESET",
-      message: `${roleLabel} (${actorId}) reset password for Faculty (${email}).`,
-    });
+    await insertResetAuditLog({ req, action: "FACULTY_PASSWORD_RESET", message: `${formatAuditActorRole(actorRole)} (${actorId}) reset password for Faculty (${email}).` });
 
-    res.json({
-      success: true,
-      message: "Password reset successfully. Email sent.",
-    });
-
+    res.json({ success: true, message: "Password reset successfully. Email sent." });
   } catch (err) {
     console.error("Reset employee error:", err);
-    res.status(500).json({ message: "Internal server error" });
+    res.status(500).json({ success: false, error: err.message, stack: err.stack });
   }
 });
+
 
 
 /* ============================================================

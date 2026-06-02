@@ -462,6 +462,34 @@ function App() {
     typography: { fontFamily: "Poppins, sans-serif" },
   });
 
+  const ForcePasswordGuard = ({ children }) => {
+    const forced = localStorage.getItem("force_password_change") === "true";
+    const role = localStorage.getItem("role");
+
+    if (forced) {
+      const resetPaths = {
+        student: "/student_reset_password",
+        faculty: "/faculty_reset_password",
+        registrar: "/registrar_reset_password",
+        applicant: "/applicant_reset_password",
+      };
+      const path = resetPaths[role];
+      // Don't redirect if already on the reset page
+      if (path && window.location.pathname !== path) {
+        return <Navigate to={path} replace />;
+      }
+    }
+    return children;
+  };
+
+  const GuardedRoute = ({ children, allowedRoles }) => (
+    <ProtectedRoute allowedRoles={allowedRoles}>
+      <ForcePasswordGuard>
+        {children}
+      </ForcePasswordGuard>
+    </ProtectedRoute>
+  );
+
   const keys = JSON.parse(localStorage.getItem("dashboardKeys") || "{}");
   const isCorExportRenderRoute = window.location.pathname === "/cor_export_render";
 
@@ -638,9 +666,9 @@ function App() {
                       <Route path="/superadmin_registrar_reset_password" element={<ProtectedRoute><SuperAdminRegistrarPassword /></ProtectedRoute>} />
                       <Route path="/superadmin_professor_education" element={<ProtectedRoute><SuperAdminProfessorEducation /></ProtectedRoute>} />
                       <Route path="/signature_upload" element={<ProtectedRoute><SignatureUpload /></ProtectedRoute>} />
-                      <Route path="/registrar_dashboard" element={<ProtectedRoute><RegistrarDashboard profileImage={profileImage} setProfileImage={setProfileImage} /></ProtectedRoute>} />
-                      <Route path="/faculty_dashboard" element={<ProtectedRoute allowedRoles={["faculty"]}><FacultyDashboard profileImage={profileImage} setProfileImage={setProfileImage} /></ProtectedRoute>} />
-                      <Route path="/applicant_dashboard" element={<ProtectedRoute><ApplicantDashboard profileImage={profileImage} setProfileImage={setProfileImage} /></ProtectedRoute>} />
+                      <Route path="/registrar_dashboard" element={<ProtectedRoute><ForcePasswordGuard><RegistrarDashboard profileImage={profileImage} setProfileImage={setProfileImage} /></ForcePasswordGuard></ProtectedRoute>} />
+                      <Route path="/faculty_dashboard" element={<GuardedRoute allowedRoles={["faculty"]}><FacultyDashboard profileImage={profileImage} setProfileImage={setProfileImage} /></GuardedRoute>} />
+                      <Route path="/applicant_dashboard" element={<ProtectedRoute><ForcePasswordGuard><ApplicantDashboard profileImage={profileImage} setProfileImage={setProfileImage} /></ForcePasswordGuard></ProtectedRoute>} />
                       <Route path="/register_prof" element={<ProtectedRoute><RegisterProf /></ProtectedRoute>} />
                       <Route path="/register_registrar" element={<ProtectedRoute><RegisterRegistrar /></ProtectedRoute>} />
                       <Route path="/register_student" element={<ProtectedRoute><RegisterStudent /></ProtectedRoute>} />
@@ -658,8 +686,8 @@ function App() {
                       <Route path="/semester_panel" element={<ProtectedRoute><SemesterPanel /></ProtectedRoute>} />
                       <Route path="/school_year_panel" element={<ProtectedRoute><SchoolYearPanel /></ProtectedRoute>} />
                       <Route path="/audit_logs" element={<ProtectedRoute><AuditLogs /></ProtectedRoute>} />
-                      <Route path="/enrollment_officer_dashboard" element={<ProtectedRoute><EnrollmentOfficerDashboard /></ProtectedRoute>} />
-                      <Route path="/admission_officer_dashboard" element={<ProtectedRoute><AdmissionOfficerDashboard /></ProtectedRoute>} />
+                      <Route path="/enrollment_officer_dashboard" element={<ProtectedRoute><ForcePasswordGuard><EnrollmentOfficerDashboard /></ForcePasswordGuard></ProtectedRoute>} />
+                      <Route path="/admission_officer_dashboard" element={<ProtectedRoute><ForcePasswordGuard><AdmissionOfficerDashboard /></ForcePasswordGuard></ProtectedRoute>} />
                       <Route path="/grading_evaluation_for_registrar" element={<ProtectedRoute><GradingEvaluationForRegistrar /></ProtectedRoute>} />
                       <Route path="/submitted_documents" element={<ProtectedRoute><SubmittedDocuments /></ProtectedRoute>} />
                       <Route path="/requirements_form" element={<ProtectedRoute><RequirementsForm /></ProtectedRoute>} />
@@ -702,7 +730,8 @@ function App() {
                       <Route path="/faculty_workload" element={<ProtectedRoute><FacultyWorkload /></ProtectedRoute>} />
                       <Route path="/faculty_evaluation" element={<ProtectedRoute><FacultyEvaluation /></ProtectedRoute>} />
                       <Route path="/faculty_masterlist" element={<ProtectedRoute><FacultyMasterList /></ProtectedRoute>} />
-                      <Route path="/student_dashboard" element={<ProtectedRoute allowedRoles={"student"}><StudentDashboard profileImage={profileImage} setProfileImage={setProfileImage} /></ProtectedRoute>} />
+                      <Route path="/student_dashboard" element={<GuardedRoute allowedRoles={"student"}><StudentDashboard profileImage={profileImage} setProfileImage={setProfileImage} /></GuardedRoute>} />
+
                       <Route path="/student_schedule" element={<ProtectedRoute allowedRoles={"student"}><StudentSchedule /></ProtectedRoute>} />
                       <Route path="/student_account_balance" element={<ProtectedRoute allowedRoles={"student"}><StudentBalanceManagement /></ProtectedRoute>} />
                       <Route path="/student_account_balance/info" element={<ProtectedRoute allowedRoles={"student"}><StudentBalanceInfo /></ProtectedRoute>} />

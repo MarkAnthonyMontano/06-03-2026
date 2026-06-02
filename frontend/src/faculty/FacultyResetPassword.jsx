@@ -28,6 +28,7 @@ import {
   Settings,
 } from "@mui/icons-material";
 import API_BASE_URL from "../apiConfig";
+import { useNavigate } from "react-router-dom";
 
 const passwordRules = [
   { label: "Minimum of 8 characters", test: (pw) => pw.length >= 8 },
@@ -165,41 +166,27 @@ const FacultyResetPassword = () => {
 
   const isValid = validations.every(Boolean) && newPassword === confirmPassword;
 
-  // ✅ Update Password
+
+  const navigate = useNavigate();
+
   const handleUpdate = async (e) => {
     e.preventDefault();
     try {
       const employee_id = localStorage.getItem("employee_id");
-      const response = await axios.post(
-        `${API_BASE_URL}/faculty-change-password`,
-        {
-          employee_id,
-          currentPassword,
-          newPassword,
-        },
-      );
-
-      // ✅ Only runs on success — unlocks the sidebar immediately
+      const response = await axios.post(`${API_BASE_URL}/faculty-change-password`, {
+        employee_id, currentPassword, newPassword,
+      });
+      setSnack({ open: true, message: response.data.message, severity: "success" });
+      setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
       localStorage.removeItem("force_password_change");
       window.dispatchEvent(new Event("password_changed"));
-
-      setSnack({
-        open: true,
-        message: response.data.message,
-        severity: "success",
-      });
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+      setTimeout(() => navigate("/faculty_dashboard"), 1500);
     } catch (err) {
-      setSnack({
-        open: true,
-        message: err.response?.data?.message || "Error updating password.",
-        severity: "error",
-      });
+      setSnack({ open: true, message: err.response?.data?.message || "Error updating password.", severity: "error" });
     }
   };
 
+  
   const toggleShowPassword = (field) => {
     setShowPassword((prev) => ({ ...prev, [field]: !prev[field] }));
   };

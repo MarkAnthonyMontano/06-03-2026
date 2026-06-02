@@ -226,21 +226,25 @@ const SuperAdminStudentResetPassword = () => {
     fetchStudents();
   }, []);
 
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
+
   /* =====================================
      RESET PASSWORD
   ===================================== */
   const handleReset = async () => {
     if (!userInfo) return;
 
-    setLoading(true);
+    setResetLoading(true);
 
     try {
-      const res = await axios.post(`${API_BASE_URL}/superadmin-reset-student`, {
-        search: userInfo.email,
-        ...auditFields(),
-      });
-
-      localStorage.setItem("force_password_change", "true");
+      const res = await axios.post(
+        `${API_BASE_URL}/superadmin-reset-student`,
+        {
+          search: userInfo.email,
+          ...auditFields(),
+        }
+      );
 
 
       setSnackbar({
@@ -255,32 +259,63 @@ const SuperAdminStudentResetPassword = () => {
         severity: "error",
       });
     } finally {
-      setLoading(false);
+      setResetLoading(false);
     }
   };
 
   /* =====================================
      UPDATE STATUS
   ===================================== */
-  const handleStatusChange = async (e) => {
+  const handleStatusChange = (e) => {
     const newStatus = Number(e.target.value);
 
     setUserInfo((prev) => ({
       ...prev,
       status: newStatus,
     }));
-
-    try {
-      await axios.post(`${API_BASE_URL}/superadmin-update-status-student`, {
-        email: userInfo.email,
-        status: newStatus,
-        ...auditFields(),
-      });
-    } catch {
-      console.error("Status update failed");
-    }
   };
 
+  const handleUpdateStatus = async () => {
+    if (!userInfo) return;
+
+    setStatusLoading(true);
+
+    try {
+      const res = await axios.post(
+        `${API_BASE_URL}/superadmin-update-status-student`,
+        {
+          email: userInfo.email,
+          status: userInfo.status,
+          ...auditFields(),
+        }
+      );
+
+      setStudents((prev) =>
+        prev.map((student) =>
+          student.email === userInfo.email
+            ? { ...student, status: userInfo.status }
+            : student
+        )
+      );
+
+      setSnackbar({
+        open: true,
+        message:
+          res.data.message || "Student status updated successfully",
+        severity: "success",
+      });
+    } catch (err) {
+      setSnackbar({
+        open: true,
+        message:
+          err.response?.data?.message ||
+          "Failed to update student status",
+        severity: "error",
+      });
+    } finally {
+      setStatusLoading(false);
+    }
+  };
   /* =====================================
      PAGINATION
   ===================================== */
@@ -551,14 +586,23 @@ const SuperAdminStudentResetPassword = () => {
           </TextField>
         </Box>
 
-        <Box mt={3}>
+        <Box mt={3} display="flex" gap={2}>
           <Button
-            sx={{ mt: 2 }}
             variant="contained"
-            disabled={!userInfo || loading}
-            onClick={handleReset}
+            color="primary"
+            onClick={handleUpdateStatus}
+            disabled={!userInfo || statusLoading || resetLoading}
           >
-            {loading ? "Processing..." : "Reset Password"}
+            {statusLoading ? "Updating..." : "Update Status"}
+          </Button>
+
+          <Button
+            variant="contained"
+            color="secondary"
+            onClick={handleReset}
+            disabled={!userInfo || resetLoading || statusLoading}
+          >
+            {resetLoading ? "Processing..." : "Reset Password"}
           </Button>
         </Box>
       </Paper>

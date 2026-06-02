@@ -10,6 +10,7 @@ import {
   Visibility, VisibilityOff, CheckCircle, Cancel, Settings,
 } from "@mui/icons-material";
 import API_BASE_URL from "../apiConfig";
+import { useNavigate } from "react-router-dom";
 
 const passwordRules = [
   { label: "Minimum of 8 characters", test: (pw) => pw.length >= 8 },
@@ -87,6 +88,7 @@ const StudentResetPassword = () => {
   };
 
   const isValid = validations.every(Boolean) && newPassword === confirmPassword;
+  const navigate = useNavigate();
 
   const handleUpdate = async (e) => {
     e.preventDefault();
@@ -96,12 +98,17 @@ const StudentResetPassword = () => {
         person_id, currentPassword, newPassword,
       });
 
-      // ✅ Only runs on success — unlocks the sidebar immediately
-      localStorage.removeItem("force_password_change");
-      window.dispatchEvent(new Event("password_changed"));
-      
       setSnack({ open: true, message: response.data.message, severity: "success" });
       setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+
+      // Clear the force flag and unlock the sidebar, then redirect
+      localStorage.removeItem("force_password_change");
+      window.dispatchEvent(new Event("password_changed"));
+
+      setTimeout(() => {
+        navigate("/student_dashboard");
+      }, 1500);
+
     } catch (err) {
       setSnack({ open: true, message: err.response?.data?.message || "Error updating password.", severity: "error" });
     }

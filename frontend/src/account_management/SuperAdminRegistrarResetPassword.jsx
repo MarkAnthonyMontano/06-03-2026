@@ -213,78 +213,141 @@ const SuperAdminRegistrarResetPassword = () => {
     setUserInfo(r); // 🔥 instantly fill panel without waiting backend
   };
 
+  const [resetMsg, setResetMsg] = useState("");
+
   useEffect(() => {
     const fetchInfo = async () => {
-      if (!searchQuery) {
+      if (!searchQuery?.trim()) {
         setUserInfo(null);
         setSearchError("");
         return;
       }
 
-      setSearchLoading(true); // ✅ use searchLoading
-      setResetMsg("");
+      setSearchLoading(true);
       setSearchError("");
 
       try {
         const res = await axios.post(
           `${API_BASE_URL}/superadmin-get-registrar`,
-          { search: searchQuery },
+          {
+            search: searchQuery.trim(),
+          }
         );
+
         setUserInfo(res.data);
       } catch (err) {
-        setSearchError(err.response?.data?.message || "No registrar found.");
+        setSearchError(
+          err.response?.data?.message ||
+          "No registrar found."
+        );
+
         setUserInfo(null);
       } finally {
-        setSearchLoading(false); // ✅ use searchLoading
+        setSearchLoading(false);
       }
     };
 
     const delayDebounce = setTimeout(fetchInfo, 600);
+
     return () => clearTimeout(delayDebounce);
   }, [searchQuery]);
 
-  const handleReset = async () => {
-    if (!userInfo) return;
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
 
-    setSearchLoading(true);
+
+  const handleReset = async () => {
+    if (!userInfo?.email) {
+      setSnackbar({
+        open: true,
+        message: "Please select a registrar first.",
+        severity: "warning",
+      });
+      return;
+    }
+
+    setResetLoading(true);
+
     try {
       const res = await axios.post(
         `${API_BASE_URL}/superadmin-reset-registrar`,
-        { email: userInfo.email, ...auditFields() },
+        {
+          email: userInfo.email,
+          ...auditFields(),
+        }
       );
-
-      localStorage.setItem("force_password_change", "true");
-
 
       setSnackbar({
         open: true,
-        message: res.data.message,
+        message:
+          res.data.message ||
+          "Password reset successfully.",
+        severity: "success",
+      });
+    } catch (err) {
+      console.error("Reset error:", err);
+
+      setSnackbar({
+        open: true,
+        message:
+          err.response?.data?.message ||
+          err.message ||
+          "Error resetting password",
+        severity: "error",
+      });
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  const handleStatusChange = (e) => {
+    const newStatus = parseInt(e.target.value, 10);
+
+    setUserInfo((prev) => ({
+      ...prev,
+      status: newStatus,
+    }));
+  };
+
+  const handleUpdateStatus = async () => {
+    if (!userInfo) return;
+
+    setStatusLoading(true);
+
+    try {
+      const res = await axios.post(
+        `${API_BASE_URL}/superadmin-update-status-registrar`,
+        {
+          email: userInfo.email,
+          status: userInfo.status,
+          ...auditFields(),
+        }
+      );
+
+      setRegistrars((prev) =>
+        prev.map((r) =>
+          r.email === userInfo.email
+            ? { ...r, status: userInfo.status }
+            : r
+        )
+      );
+
+      setSnackbar({
+        open: true,
+        message:
+          res.data.message || "Registrar status updated successfully",
         severity: "success",
       });
     } catch (err) {
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Error resetting password",
+        message:
+          err.response?.data?.message ||
+          "Failed to update registrar status",
         severity: "error",
       });
     } finally {
-      setSearchLoading(false);
-    }
-  };
-
-  // ✅ Change account status
-  const handleStatusChange = async (e) => {
-    const newStatus = parseInt(e.target.value, 10);
-    setUserInfo((prev) => ({ ...prev, status: newStatus }));
-
-    try {
-      await axios.post(`${API_BASE_URL}/superadmin-update-status-registrar`, {
-        email: userInfo.email,
-        status: newStatus,
-        ...auditFields(),
-      });
-    } catch (err) {
-      console.error("Failed to update status", err);
+      setStatusLoading(false);
     }
   };
 
@@ -522,14 +585,23 @@ const SuperAdminRegistrarResetPassword = () => {
           </TextField>
         </Box>
 
-        <Box mt={3}>
+        <Box mt={3} display="flex" gap={2}>
           <Button
-            sx={{ mt: 2 }}
             variant="contained"
-            onClick={handleReset}
-            disabled={!userInfo || loading}
+            color="primary"
+            onClick={handleUpdateStatus}
+            disabled={!userInfo || statusLoading}
           >
-            {loading ? "Processing..." : "Reset Password"}
+            {statusLoading ? "Updating..." : "Update Status"}
+          </Button>
+
+          <Button
+            variant="contained"
+            color="secondary"
+            onClick={handleReset}
+            disabled={!userInfo?.email || resetLoading}
+          >
+            {resetLoading ? "Sending Email..." : "Reset Password"}
           </Button>
         </Box>
       </Paper>
@@ -860,11 +932,7 @@ const SuperAdminRegistrarResetPassword = () => {
 
 
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
-      >
+      <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar({ ...snackbar, open: false })} anchorOrigin={{ vertical: "top", horizontal: "center" }}>
         <Alert severity={snackbar.severity}>{snackbar.message}</Alert>
       </Snackbar>
     </Box>

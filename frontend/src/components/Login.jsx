@@ -38,8 +38,6 @@ const useIsMobile = (bp = 768) => {
 };
 
 /* ─── Per-email localStorage lockout helpers ─── */
-// Key is scoped to the specific email so different users on the same browser
-// never share or inherit each other's lockout countdown.
 function lockoutKey(email) {
   return `login_lockout_until::${String(email).trim().toLowerCase()}`;
 }
@@ -192,6 +190,9 @@ const Login = ({ setIsAuthenticated }) => {
   const [loginType, setLoginType] = useState("applicant");
   const [mobileSlides, setMobileSlides] = useState([]);
   const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [tempLoginData, setTempLoginData] = useState(null);
+  const [showOtpModal, setShowOtpModal] = useState(false);
   const navigate = useNavigate();
 
   /* ─── Lockout state ─── */
@@ -212,9 +213,7 @@ const Login = ({ setIsAuthenticated }) => {
       .catch(() => { });
   }, [isMobile]);
 
-  /* ── Restore lockout for THIS email when the email field changes ──
-     This is how reload-persistence works per-user: once the user types
-     their email, we check if that specific email has a stored lockout. */
+  /* ── Restore lockout for THIS email when the email field changes ── */
   useEffect(() => {
     if (!email) return;
     const remaining = getLockoutRemaining(email);
@@ -242,20 +241,10 @@ const Login = ({ setIsAuthenticated }) => {
   }, [isLocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startLockout = (emailVal, seconds) => {
-    saveLockout(emailVal, seconds);    // persist to per-email key
-    lockTimerRef.current = seconds;    // seed ref FIRST
+    saveLockout(emailVal, seconds);
+    lockTimerRef.current = seconds;
     setLockTimer(seconds);
     setIsLocked(true);
-  };
-
-  const calculateAge = (birthDate) => {
-    if (!birthDate) return "";
-    const today = new Date();
-    const birth = new Date(birthDate);
-    let age = today.getFullYear() - birth.getFullYear();
-    const monthDiff = today.getMonth() - birth.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) age--;
-    return age;
   };
 
   const isFormValid = () => {
@@ -269,7 +258,7 @@ const Login = ({ setIsAuthenticated }) => {
 
   const handleLogin = async () => {
     if (!isFormValid()) {
-      setSnack({ open: true, message: "Please fill in all required fields", severity: "warning" });
+      setSnack({ open: true, message: "Please fill in all fields", severity: "warning" });
       return;
     }
 
@@ -284,74 +273,98 @@ const Login = ({ setIsAuthenticated }) => {
     }
 
     try {
-      const apiUrl =
-        loginType === "applicant"
-          ? `${API_BASE_URL}/auth/login_applicant`
-          : `${API_BASE_URL}/auth/login`;
+      setLoading(true);
+      const apiUrl = loginType === "applicant"
+        ? `${API_BASE_URL}/auth/login_applicant`
+        : `${API_BASE_URL}/auth/login`;
 
-      const response = await axios.post(
-        apiUrl,
-        { email, password, audit_log_db: "db" },
-        { headers: { "Content-Type": "application/json" } }
-      );
+      const res = await axios.post(apiUrl, { email, password, audit_log_db: "db3" });
 
-      if (response.data.locked) {
-        const secs = response.data.remainingSeconds ?? 180;
-        setSnack({ open: true, message: response.data.message, severity: "error" });
+      if (res.data.locked) {
+        const secs = res.data.remainingSeconds ?? 180;
+        setSnack({ open: true, message: res.data.message, severity: "error" });
         startLockout(email, secs);
         return;
       }
 
-      if (!response.data.success) {
-        setSnack({ open: true, message: response.data.message, severity: "error" });
+      if (!res.data.success) {
+        setSnack({ open: true, message: res.data.message, severity: "error" });
         return;
       }
 
       // ── Success ──
       clearLockout(email);
-      localStorage.removeItem("lastVisitedPath");
-      localStorage.setItem("token", response.data.token);
-      localStorage.setItem("email", response.data.email || "");
-      localStorage.setItem("applicantEmail", response.data.email || "");
-      localStorage.setItem("role", response.data.role || "");
-      localStorage.setItem("person_id", response.data.person_id || "");
-      localStorage.setItem("prof_id", response.data.prof_id || "");
-      localStorage.setItem("employee_id", response.data.employee_id || "");
-      localStorage.setItem("curriculum_id", response.data.curriculum_id || "");
-      localStorage.setItem("first_name", response.data.first_name || "");
-      localStorage.setItem("middle_name", response.data.middle_name || "");
-      localStorage.setItem("last_name", response.data.last_name || "");
-      localStorage.setItem("academicProgram", response.data.academicProgram || "");
-      localStorage.setItem("applyingAs", response.data.applyingAs || "");
-      localStorage.setItem("campus", response.data.campus || "");
-      const birthDate = response.data.birthOfDate || "";
-      localStorage.setItem("birthOfDate", birthDate);
-      localStorage.setItem("age", calculateAge(birthDate));
+      setTempLoginData(res.data);
 
-      if (response.data.force_password_change) {
+      // ✅ force_password_change — inside success block where res.data is defined
+      if (res.data.force_password_change) {
         localStorage.setItem("force_password_change", "true");
       } else {
         localStorage.removeItem("force_password_change");
       }
 
-      // ✅ ADD THIS — check pending flag from forgot password flow
-      if (localStorage.getItem("pending_force_password_change") === "true") {
+      // ✅ check email-keyed pending flag from superadmin reset
+      const pendingKey = `pending_force_password_change::${(res.data.email || email).toLowerCase()}`;
+      if (localStorage.getItem(pendingKey) === "true") {
         localStorage.setItem("force_password_change", "true");
-        localStorage.removeItem("pending_force_password_change");
+        localStorage.removeItem(pendingKey);
       }
-      
-      setSnack({ open: true, message: "Login Successfully", severity: "success" });
-      setIsAuthenticated(true);
+
+      // After setting force_password_change and checking pendingKey...
+      // Add this helper at the top of the success block:
+      const shouldForceChange = localStorage.getItem("force_password_change") === "true";
 
       if (loginType === "applicant") {
-        navigate("/applicant_dashboard");
-      } else {
-        navigate("/dashboard");
+        localStorage.removeItem("lastVisitedPath");
+        localStorage.setItem("token", res.data.token);
+        localStorage.setItem("email", res.data.email);
+        localStorage.setItem("role", res.data.role);
+        localStorage.setItem("person_id", res.data.person_id);
+        localStorage.setItem("applyingAs", res.data.applyingAs);
+        localStorage.setItem("prof_id", "");
+        localStorage.setItem("employee_id", "");
+        localStorage.setItem("curriculum_id", "");
+        setIsAuthenticated(true);
+        // ✅ redirect to change password if forced
+        navigate(shouldForceChange ? "/applicant_reset_password" : "/applicant_dashboard");
+        return;
+      }
+
+      if (res.data.requireOtp === false) {
+        localStorage.removeItem("lastVisitedPath");
+        localStorage.setItem("token", res.data.token);
+        localStorage.setItem("email", res.data.email);
+        localStorage.setItem("role", res.data.role);
+        localStorage.setItem("person_id", res.data.person_id);
+        localStorage.setItem("prof_id", res.data.prof_id || "");
+        localStorage.setItem("department", res.data.department || "");
+        localStorage.setItem("employee_id", res.data.employee_id);
+        localStorage.setItem("curriculum_id", res.data.curriculum_id || "");
+        setIsAuthenticated(true);
+        if (shouldForceChange) {
+          // ✅ route based on role
+          const roleVal = res.data.role?.toLowerCase();
+          const changePwPath =
+            roleVal === "faculty" ? "/faculty_reset_password"
+              : roleVal === "registrar" ? "/registrar_reset_password"
+                : "/student_reset_password";
+          navigate(changePwPath);
+        } else {
+          const dashboard = getUserDashboard(res.data.role, res.data.accessList);
+          navigate(dashboard);
+        }
+        return;
+      }
+
+      if (res.data.requireOtp === true) {
+        setShowOtpModal(true);
+        setSnack({ open: true, message: "OTP sent to your email", severity: "success" });
+        return;
       }
 
     } catch (error) {
       const data = error.response?.data;
-      const message = data?.message || "Invalid credentials";
+      const message = data?.message || "Login failed";
 
       const attemptsLeft = data?.remaining;
       const displayMsg =
@@ -361,7 +374,6 @@ const Login = ({ setIsAuthenticated }) => {
 
       setSnack({ open: true, message: displayMsg, severity: "error" });
 
-      // ✅ No force_password_change here — catch block has no access to response data
       if (
         data?.remainingSeconds ||
         message.toLowerCase().includes("too many") ||
@@ -370,6 +382,8 @@ const Login = ({ setIsAuthenticated }) => {
         const secs = data?.remainingSeconds ?? 180;
         startLockout(email, secs);
       }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -377,6 +391,25 @@ const Login = ({ setIsAuthenticated }) => {
     if (reason === "clickaway") return;
     setSnack((prev) => ({ ...prev, open: false }));
   };
+
+  // getUserDashboard helper (needed for requireOtp === false path)
+  function accessToSet(list = []) {
+    return new Set(list.map(Number));
+  }
+  function getRegistrarDashboard(accessSet) {
+    if (accessSet.has(101)) return "/registrar_dashboard";
+    if (accessSet.has(102)) return "/enrollment_officer_dashboard";
+    if (accessSet.has(103)) return "/admission_officer_dashboard";
+    return "/registrar_dashboard";
+  }
+  function getUserDashboard(role, accessList = []) {
+    const accessSet = accessToSet(accessList);
+    const normalizedRole = String(role || "").trim().toLowerCase();
+    if (normalizedRole === "registrar") return getRegistrarDashboard(accessSet);
+    if (normalizedRole === "faculty") return "/faculty_dashboard";
+    if (normalizedRole === "superadmin") return "/system_dashboard";
+    return "/student_dashboard";
+  }
 
   const backgroundImage = settings?.bg_image
     ? `url(${API_BASE_URL}${settings.bg_image})`
@@ -436,7 +469,7 @@ const Login = ({ setIsAuthenticated }) => {
                 placeholder="Enter your email address" className="border"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && !isLocked && handleLogin()}
+                onKeyDown={(e) => e.key === "Enter" && !isLocked && !loading && handleLogin()}
                 style={{ paddingLeft: "2.5rem", height: "55px", border: errors.email ? "2px solid red" : "2px solid black", borderRadius: "10px" }}
               />
               {errors.email && <span style={{ color: "red", fontSize: "12px" }}>Email is required</span>}
@@ -450,7 +483,7 @@ const Login = ({ setIsAuthenticated }) => {
                 type={showPassword ? "text" : "password"} id="password" name="password"
                 placeholder="Enter your password" value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && !isLocked && handleLogin()}
+                onKeyDown={(e) => e.key === "Enter" && !isLocked && !loading && handleLogin()}
                 className="border"
                 style={{ paddingLeft: "2.5rem", height: "55px", border: errors.password ? "2px solid red" : "2px solid black", borderRadius: "10px" }}
               />
@@ -464,14 +497,13 @@ const Login = ({ setIsAuthenticated }) => {
             {/* Login Button */}
             <div
               tabIndex={0}
-              style={{ height: "50px", borderRadius: "10px", border: "2px solid black", backgroundColor: isLocked ? "#999" : mainButtonColor, opacity: isLocked ? 0.7 : 1, pointerEvents: isLocked ? "none" : "auto", display: "flex", alignItems: "center", justifyContent: "center", cursor: isLocked ? "not-allowed" : "pointer" }}
+              style={{ height: "50px", borderRadius: "10px", border: "2px solid black", backgroundColor: isLocked ? "#999" : loading ? "#ccc" : mainButtonColor, opacity: isLocked || loading ? 0.7 : 1, pointerEvents: isLocked || loading ? "none" : "auto", display: "flex", alignItems: "center", justifyContent: "center", cursor: isLocked || loading ? "not-allowed" : "pointer" }}
               className="Button"
-              onClick={!isLocked ? handleLogin : undefined}
-              onKeyDown={(e) => e.key === "Enter" && !isLocked && handleLogin()}
+              onClick={!isLocked && !loading ? handleLogin : undefined}
+              onKeyDown={(e) => e.key === "Enter" && !isLocked && !loading && handleLogin()}
             >
-              <span>{isLocked ? `Locked (${lockTimer}s)` : "Log In"}</span>
+              <span>{isLocked ? `Locked (${lockTimer}s)` : loading ? "Processing..." : "Log In"}</span>
             </div>
-
 
             {/* Forgot Password */}
             <div className="LinkContainer">

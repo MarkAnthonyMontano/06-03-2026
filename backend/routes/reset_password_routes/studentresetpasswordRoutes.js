@@ -136,80 +136,46 @@ router.post("/superadmin-update-status-student", async (req, res) => {
 /* =====================================
    SUPER ADMIN: RESET STUDENT PASSWORD
 ===================================== */
+
 router.post("/superadmin-reset-student", async (req, res) => {
   const { search } = req.body;
-
   try {
-    if (!search) {
-      return res.status(400).json({
-        message: "Missing search value",
-      });
-    }
+    if (!search) return res.status(400).json({ message: "Missing search value" });
 
     const like = `%${search}%`;
-
-    // Find student email
     const [rows] = await db3.query(
       `SELECT ua.email
        FROM user_accounts ua
        JOIN person_table pt ON ua.person_id = pt.person_id
        WHERE ua.role = 'student'
          AND (
-            pt.student_number LIKE ?
-            OR ua.email LIKE ?
-            OR pt.emailAddress LIKE ?
-            OR pt.first_name LIKE ?
-            OR pt.middle_name LIKE ?
-            OR pt.last_name LIKE ?
-            OR CONCAT(pt.first_name,' ',pt.last_name) LIKE ?
+           pt.student_number LIKE ? OR ua.email LIKE ? OR pt.emailAddress LIKE ?
+           OR pt.first_name LIKE ? OR pt.middle_name LIKE ? OR pt.last_name LIKE ?
+           OR CONCAT(pt.first_name,' ',pt.last_name) LIKE ?
          )
        LIMIT 1`,
       [like, like, like, like, like, like, like]
     );
-
-    if (!rows.length) {
-      return res.status(404).json({
-        message: "Student not found",
-      });
-    }
+    if (!rows.length) return res.status(404).json({ message: "Student not found" });
 
     const email = rows[0].email;
+    if (!email) return res.status(400).json({ message: "No valid email found" });
 
-    if (!email) {
-      return res.status(400).json({
-        message: "No valid email found",
-      });
-    }
-
-    /* Get institution short term */
-    const [settings] = await db.query(
-      "SELECT short_term FROM company_settings WHERE id = 1"
-    );
-
+    const [settings] = await db.query("SELECT short_term FROM company_settings WHERE id = 1");
     const shortTerm = settings[0]?.short_term || "Institution";
 
-    /* Generate password */
     const newPassword = Array.from({ length: 8 }, () =>
       String.fromCharCode(Math.floor(Math.random() * 26) + 65)
     ).join("");
-
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    /* Update password */
+    // ✅ Set force_password_change = 1
     await db3.query(
-      "UPDATE user_accounts SET password = ? WHERE email = ?",
+      "UPDATE user_accounts SET password = ?, force_password_change = 1 WHERE email = ?",
       [hashedPassword, email]
     );
 
-    /* Send email */
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
-
+    const transporter = nodemailer.createTransport({ service: "gmail", auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS } });
     await transporter.sendMail({
       from: `"${shortTerm} - Information System" <${process.env.EMAIL_USER}>`,
       to: email,
@@ -218,23 +184,14 @@ router.post("/superadmin-reset-student", async (req, res) => {
     });
 
     const { actorId, actorRole } = getAuditActor(req);
-    const roleLabel = formatAuditActorRole(actorRole);
-    await insertResetAuditLog({
-      req,
-      action: "STUDENT_PASSWORD_RESET",
-      message: `${roleLabel} (${actorId}) reset password for Student (${email}).`,
-    });
+    await insertResetAuditLog({ req, action: "STUDENT_PASSWORD_RESET", message: `${formatAuditActorRole(actorRole)} (${actorId}) reset password for Student (${email}).` });
 
-    res.json({
-      message: "Password reset successfully. Check your email.",
-    });
-
+    res.json({ message: "Password reset successfully. Check your email." });
   } catch (err) {
     console.error("Reset student error:", err);
     res.status(500).json({ message: "Internal server error" });
   }
 });
-
 
 /* =====================================
    SUPER ADMIN: GET ALL STUDENTS

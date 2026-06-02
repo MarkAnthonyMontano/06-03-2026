@@ -16,6 +16,7 @@ import Logo from "../assets/Logo.png";
 import "../styles/Container.css";
 import API_BASE_URL from "../apiConfig";
 import { useRef } from "react";
+import { useNavigate } from "react-router-dom";
 
 /* ─── Mobile breakpoint hook ─── */
 const useIsMobile = (bp = 768) => {
@@ -78,20 +79,26 @@ const ApplicantForgotPassword = () => {
     const handler = (data) => {
       setSnack({ open: true, message: data.message, severity: data.success ? "success" : "error" });
       if (data.success) {
-        localStorage.setItem("pending_force_password_change", "true"); // ✅ different key
+        localStorage.setItem("force_password_change", "true");
+        localStorage.setItem("reset_email", data.email || email); // carry email forward
         setResetSent(true);
         setCooldown(60);
+
+        // ✅ Force navigate to reset password page after short delay
+        setTimeout(() => navigate("/applicant_reset_password"), 1500);
       }
     };
     socket.current.on("password-reset-result-applicant", handler);
     return () => socket.current.off("password-reset-result-applicant", handler);
   }, []);
 
+  const navigate = useNavigate();
+
+
   const handleReset = () => {
     if (resetSent || cooldown > 0) return;
 
-    localStorage.setItem("force_password_change", "true");
-
+  
     if (!email) {
       setSnack({ open: true, message: "Please enter your email.", severity: "warning" });
       return;

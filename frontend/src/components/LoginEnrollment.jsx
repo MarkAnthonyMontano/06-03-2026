@@ -56,8 +56,6 @@ function getUserDashboard(role, accessList = []) {
 }
 
 /* ─── Per-email localStorage lockout helpers ─── */
-// Key is scoped to the specific email so different users on the same browser
-// never share or inherit each other's lockout countdown.
 function lockoutKey(email) {
   return `enrollment_lockout_until::${String(email).trim().toLowerCase()}`;
 }
@@ -137,9 +135,7 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
     setCurrentYear(new Date(now).getFullYear());
   }, []);
 
-  /* ── Restore lockout for THIS email when the email field changes ──
-     Once the user types their email we check if that specific email
-     has a stored lockout — this is how per-user reload-persistence works. */
+  /* ── Restore lockout for THIS email when the email field changes ── */
   useEffect(() => {
     if (!email) return;
     const remaining = getLockoutRemaining(email);
@@ -168,8 +164,8 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
 
   /* ── Start lockout for a specific email ── */
   const startLockout = (emailVal, seconds) => {
-    saveLockout(emailVal, seconds);    // persist to per-email key
-    lockTimerRef.current = seconds;    // seed ref FIRST (avoids stale closure)
+    saveLockout(emailVal, seconds);
+    lockTimerRef.current = seconds;
     setLockoutTimer(seconds);
     setLockout(true);
   };
@@ -194,7 +190,6 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
       return;
     }
 
-    // Re-check localStorage for this specific email in case of reload
     const stillLocked = getLockoutRemaining(email);
     if (stillLocked > 0) {
       if (!lockout) {
@@ -213,7 +208,6 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
 
       const res = await axios.post(apiUrl, { email, password, audit_log_db: "db3" });
 
-      // 2xx but server says locked (guard against old backend behaviour)
       if (res.data.locked) {
         const secs = res.data.remainingSeconds ?? 180;
         setSnack({ open: true, message: res.data.message, severity: "error" });
@@ -226,9 +220,25 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
         return;
       }
 
-      // ── Success: clear this user's lockout record ──
       clearLockout(email);
       setTempLoginData(res.data);
+
+      // Set force_password_change from server flag
+      if (res.data.force_password_change) {
+        localStorage.setItem("force_password_change", "true");
+      } else {
+        localStorage.removeItem("force_password_change");
+      }
+
+      // Check email-keyed pending flag from superadmin reset
+      const pendingKey = `pending_force_password_change::${(res.data.email || email).toLowerCase()}`;
+      if (localStorage.getItem(pendingKey) === "true") {
+        localStorage.setItem("force_password_change", "true");
+        localStorage.removeItem(pendingKey);
+      }
+
+      // Read the flag AFTER both checks above
+      const shouldForceChange = localStorage.getItem("force_password_change") === "true";
 
       if (loginType === "applicant") {
         localStorage.removeItem("lastVisitedPath");
@@ -241,7 +251,7 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
         localStorage.setItem("employee_id", "");
         localStorage.setItem("curriculum_id", "");
         setIsAuthenticated(true);
-        navigate("/applicant_dashboard");
+        navigate(shouldForceChange ? "/applicant_reset_password" : "/applicant_dashboard");
         return;
       }
 
@@ -256,8 +266,17 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
         localStorage.setItem("employee_id", res.data.employee_id);
         localStorage.setItem("curriculum_id", res.data.curriculum_id || "");
         setIsAuthenticated(true);
-        const dashboard = getUserDashboard(res.data.role, res.data.accessList);
-        navigate(dashboard);
+        if (shouldForceChange) {
+          const roleVal = res.data.role?.toLowerCase();
+          const changePwPath =
+            roleVal === "faculty" ? "/faculty_reset_password"
+              : roleVal === "registrar" ? "/registrar_reset_password"
+                : "/student_reset_password";
+          navigate(changePwPath);
+        } else {
+          const dashboard = getUserDashboard(res.data.role, res.data.accessList);
+          navigate(dashboard);
+        }
         return;
       }
 
@@ -271,21 +290,11 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
     } catch (error) {
       const data = error.response?.data;
       const message = data?.message || "Login failed";
-
       const attemptsLeft = data?.remaining;
-      const displayMsg =
-        attemptsLeft != null
-          ? `${message} (${attemptsLeft} attempt${attemptsLeft !== 1 ? "s" : ""} left)`
-          : message;
-
+      const displayMsg = attemptsLeft != null
+        ? `${message} (${attemptsLeft} attempt${attemptsLeft !== 1 ? "s" : ""} left)`
+        : message;
       setSnack({ open: true, message: displayMsg, severity: "error" });
-
-   if (res.data.force_password_change) {
-  localStorage.setItem("force_password_change", "true");
-} else {
-  localStorage.removeItem("force_password_change");
-}
-      // 429 — lock only this specific email
       if (
         data?.remainingSeconds ||
         message.toLowerCase().includes("too many") ||
@@ -314,14 +323,29 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
       localStorage.setItem("employee_id", tempLoginData.employee_id);
       localStorage.setItem("curriculum_id", tempLoginData.curriculum_id || "");
 
+      if (tempLoginData.force_password_change) {
+        localStorage.setItem("force_password_change", "true");
+      } else {
+        localStorage.removeItem("force_password_change");
+      }
 
-
+      const shouldForceChange = localStorage.getItem("force_password_change") === "true";
+      
       setIsAuthenticated(true);
       setTimeout(() => {
         setLoading3(false);
         setShowOtpModal(false);
-        const dashboard = getUserDashboard(tempLoginData.role, tempLoginData.accessList);
-        navigate(dashboard);
+        if (shouldForceChange) {
+          const roleVal = tempLoginData.role?.toLowerCase();
+          const changePwPath =
+            roleVal === "faculty" ? "/faculty_reset_password"
+              : roleVal === "registrar" ? "/registrar_reset_password"
+                : "/student_reset_password";
+          navigate(changePwPath);
+        } else {
+          const dashboard = getUserDashboard(tempLoginData.role, tempLoginData.accessList);
+          navigate(dashboard);
+        }
       }, 2000);
     } catch (err) {
       setSnack({ open: true, message: err.response?.data?.message || "Invalid OTP", severity: "error" });

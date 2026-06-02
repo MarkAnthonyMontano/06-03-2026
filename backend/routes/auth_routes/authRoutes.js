@@ -1012,7 +1012,8 @@ router.post("/login", async (req, res) => {
           'user'           AS source,
           ua.dprtmnt_id,
           dt.dprtmnt_name,
-          ua.program_id    AS curriculum_id
+          ua.program_id    AS curriculum_id,
+          ua.force_password_change
         FROM user_accounts AS ua
         LEFT JOIN dprtmnt_table AS dt ON ua.dprtmnt_id = dt.dprtmnt_id
         LEFT JOIN student_numbering_table AS snt ON snt.person_id = ua.person_id
@@ -1037,7 +1038,8 @@ router.post("/login", async (req, res) => {
           'prof'           AS source,
           NULL             AS dprtmnt_id,
           NULL             AS dprtmnt_name,
-          NULL             AS curriculum_id
+          NULL             AS curriculum_id,
+          ua.force_password_change 
         FROM prof_table AS ua
         WHERE ua.email = ? OR ua.employee_id = ?
       )
@@ -1231,6 +1233,8 @@ router.post("/login", async (req, res) => {
       return res.json({
         success: true,
         requireOtp: true,
+        force_password_change: user.force_password_change === 1, // ✅ ADD THIS
+
         message: "OTP sent to your email",
         token,
         email: user.email,
@@ -1254,6 +1258,8 @@ router.post("/login", async (req, res) => {
     return res.json({
       success: true,
       requireOtp: false,
+      force_password_change: user.force_password_change === 1, // ✅ ADD THIS
+
       message: "Login success. OTP not required.",
       token,
       email: user.email,
@@ -1539,6 +1545,7 @@ router.post("/login_applicant", async (req, res) => {
     return res.json({
       success: true,
       message: "Login successful",
+      force_password_change: user.force_password_change === 1,
       token,
       email: user.email,
       registered_email: user.emailAddress,

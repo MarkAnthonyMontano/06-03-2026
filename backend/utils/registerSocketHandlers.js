@@ -1025,22 +1025,74 @@ WHERE proctor LIKE ?
       // =========================
       // 1?? STUDENT (student_number + email)
       // =========================
-      const [studentCheck] = await db3.query(
-        `SELECT ua.id 
-       FROM user_accounts ua
-       JOIN student_numbering_table snt 
-         ON ua.person_id = snt.person_id
-       WHERE ua.email = ? AND snt.student_number = ? AND ua.role = 'student'`,
-        [email, identifier],
+      const normalizedEmail = String(email).trim().toLowerCase();
+      const normalizedIdentifier = String(identifier).trim();
+
+      const [studentNumberRows] = await db3.query(
+        `SELECT person_id
+       FROM student_numbering_table
+       WHERE student_number = ?
+       LIMIT 1`,
+        [normalizedIdentifier],
       );
 
-      if (studentCheck.length > 0) {
+      if (studentNumberRows.length > 0) {
+        const studentPersonId = studentNumberRows[0].person_id;
+
+        const [studentPersonRows] = await db3.query(
+          `SELECT emailAddress
+       FROM person_table
+       WHERE person_id = ?
+       LIMIT 1`,
+          [studentPersonId],
+        );
+
+        if (studentPersonRows.length === 0) {
+          await insertForgotPasswordAuditLog({ outcome: "FAILED" });
+          return res.status(404).json({
+            message: "Student not found.",
+          });
+        }
+
+        const studentEmail = String(
+          studentPersonRows[0].emailAddress || "",
+        ).trim();
+
+        if (!studentEmail) {
+          await insertForgotPasswordAuditLog({ outcome: "FAILED" });
+          return res.status(404).json({
+            message: "Email not found for this student.",
+          });
+        }
+
+        if (studentEmail.toLowerCase() !== normalizedEmail) {
+          await insertForgotPasswordAuditLog({ outcome: "FAILED" });
+          return res.status(401).json({
+            message: "Invalid credentials.",
+          });
+        }
+
+        const [studentCheck] = await db3.query(
+          `SELECT id
+       FROM user_accounts
+       WHERE person_id = ? AND role = 'student'
+       LIMIT 1`,
+          [studentPersonId],
+        );
+
+        if (studentCheck.length === 0) {
+          await insertForgotPasswordAuditLog({ outcome: "FAILED" });
+          return res.status(404).json({
+            message: "Student account not found.",
+          });
+        }
+
         await db3.query("UPDATE user_accounts SET password = ? WHERE id = ?", [
           hashedPassword,
           studentCheck[0].id,
         ]);
 
-        await sendResetEmail(email, newPassword, shortTerm);
+        await sendResetEmail(studentEmail, newPassword, shortTerm);
         await insertForgotPasswordAuditLog({ outcome: "SUCCESS" });
 
         return res.json({
@@ -1052,13 +1104,34 @@ WHERE proctor LIKE ?
       // 2?? REGISTRAR (employee_id + email)
       // =========================
       const [registrarResult] = await db3.query(
-        `UPDATE user_accounts 
-       SET password = ? 
+        `UPDATE user_accounts AS ua
+       LEFT JOIN prof_table AS pt
+         ON pt.person_id = ua.person_id
+         OR pt.email = ua.email
+       SET ua.password = ?
+       WHERE ua.email = ?
+         AND (ua.employee_id = ? OR pt.employee_id = ?)
+         AND ua.role = 'registrar'`,
+        [hashedPassword, email, identifier, identifier],
+      );
+
+      if (registrarResult.affectedRows > 0) {
+        await sendResetEmail(email, newPassword, shortTerm);
+        await insertForgotPasswordAuditLog({ outcome: "SUCCESS" });
+
+        return res.json({
+          message: `Password has been reset successfully. The user has been notified via email.`,
+        });
+      }
+
+      const [profRegistrarResult] = await db3.query(
+        `UPDATE prof_table
+       SET password = ?
        WHERE email = ? AND employee_id = ? AND role = 'registrar'`,
         [hashedPassword, email, identifier],
       );
 
-      if (registrarResult.affectedRows > 0) {
+      if (profRegistrarResult.affectedRows > 0) {
         await sendResetEmail(email, newPassword, shortTerm);
         await insertForgotPasswordAuditLog({ outcome: "SUCCESS" });
 

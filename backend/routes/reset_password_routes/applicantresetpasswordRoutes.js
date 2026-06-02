@@ -96,47 +96,28 @@ router.post("/superadmin-get-applicant", async (req, res) => {
 // ---------------- SUPER ADMIN - RESET APPLICANT PASSWORD ----------------
 router.post("/superadmin-reset-applicant", async (req, res) => {
   const { email } = req.body;
-
   try {
     const [rows] = await db.query(
       `SELECT user_id FROM user_accounts WHERE email = ? AND role = 'applicant'`,
       [email]
     );
+    if (!rows.length) return res.status(404).json({ message: "Applicant not found" });
 
-    if (!rows.length) {
-      return res.status(404).json({ message: "Applicant not found" });
-    }
-
-    // Generate random 8-character uppercase password
     const newPassword = Array.from({ length: 8 }, () =>
       String.fromCharCode(Math.floor(Math.random() * 26) + 65)
     ).join("");
-
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
+    // ✅ Set force_password_change = 1
     await db.query(
-      `UPDATE user_accounts SET password = ? WHERE email = ?`,
+      `UPDATE user_accounts SET password = ?, force_password_change = 1 WHERE email = ?`,
       [hashedPassword, email]
     );
 
-    // Fetch short term
-    const [settings] = await db.query(
-      "SELECT short_term FROM company_settings WHERE id = 1"
-    );
+    const [settings] = await db.query("SELECT short_term FROM company_settings WHERE id = 1");
+    const shortTerm = settings[0]?.short_term || "Institution";
 
-    const shortTerm =
-      settings.length > 0 && settings[0].short_term
-        ? settings[0].short_term
-        : "Institution";
-
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
-
+    const transporter = nodemailer.createTransport({ service: "gmail", auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS } });
     await transporter.sendMail({
       from: `"${shortTerm} - Information System" <${process.env.EMAIL_USER}>`,
       to: email,
@@ -145,23 +126,14 @@ router.post("/superadmin-reset-applicant", async (req, res) => {
     });
 
     const { actorId, actorRole } = getAuditActor(req);
-    const roleLabel = formatAuditActorRole(actorRole);
-    await insertResetAuditLog({
-      req,
-      action: "APPLICANT_PASSWORD_RESET",
-      message: `${roleLabel} (${actorId}) reset password for Applicant (${email}).`,
-    });
+    await insertResetAuditLog({ req, action: "APPLICANT_PASSWORD_RESET", message: `${formatAuditActorRole(actorRole)} (${actorId}) reset password for Applicant (${email}).` });
 
-    res.json({
-      message: "Password reset successfully. Check your email for the new password.",
-    });
-
+    res.json({ message: "Password reset successfully. Check your email for the new password." });
   } catch (err) {
     console.error("Reset password error:", err);
     res.status(500).json({ message: "Internal server error" });
   }
 });
-
 
 // ---------------- Applicant: Update Status ----------------
 router.post("/superadmin-update-status-applicant", async (req, res) => {

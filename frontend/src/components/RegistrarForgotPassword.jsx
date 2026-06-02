@@ -15,6 +15,7 @@ import Logo from "../assets/Logo.png";
 import { Email, Badge as BadgeIcon } from "@mui/icons-material";
 import { SettingsContext } from "../App";
 import API_BASE_URL from "../apiConfig";
+import { useNavigate } from "react-router-dom";
 
 /* ─── Mobile breakpoint hook ─── */
 const useIsMobile = (bp = 768) => {
@@ -82,6 +83,9 @@ const RegistrarForgotPassword = () => {
     setCurrentYear(year);
   }, []);
 
+  const navigate = useNavigate();
+
+
   const handleReset = async () => {
     if (loading || cooldown > 0) return;
 
@@ -104,7 +108,8 @@ const RegistrarForgotPassword = () => {
       });
 
       localStorage.setItem("force_password_change", "true");
-
+      localStorage.setItem("reset_email", email);
+      
       setSnack({
         open: true,
         message: res.data.message,

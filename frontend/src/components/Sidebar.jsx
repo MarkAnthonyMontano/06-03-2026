@@ -672,10 +672,10 @@ const SideBar = ({
   /* ── Resolve which Change Password path to use for the current role ── */
   const changePasswordPath =
     role === "applicant" ? "/applicant_reset_password"
-    : role === "faculty"  ? "/faculty_reset_password"
-    : role === "student"  ? "/student_reset_password"
-    : role === "registrar"? "/registrar_reset_password"
-    : null;
+      : role === "faculty" ? "/faculty_reset_password"
+        : role === "student" ? "/student_reset_password"
+          : role === "registrar" ? "/registrar_reset_password"
+            : null;
 
   /* ── menu definitions ── */
   const admissionMenuGroups = [{
@@ -782,8 +782,10 @@ const SideBar = ({
     { key: "paymentManagement", label: "Payment Management", icon: Payments, items: [{ title: "Payment Exporting Module", link: "/payment_exporting_module", icon: HelpOutline, page_id: 116 }, { title: "Receipt Counter Assignment", link: "/assign_receipt_counter", icon: HelpOutline, page_id: 122 }, { title: "Matriculation Payment", link: "/matriculation_payment", icon: HelpOutline, page_id: 121 }] },
     { key: "scholarshipManagement", label: "Scholarship Management", icon: School, items: [{ title: "Student Scholarship List", link: "/student_scholarship_list", icon: HelpOutline, page_id: 116 }] },
     { key: "systemLogs", label: "System Logs", icon: HistoryEdu, items: [{ title: "Audit Logs", link: "/audit_logs", icon: HistoryEdu, page_id: 95 }] },
+    { key: "registrarResetPasswords", label: "Reset Password", icon: Settings, items: [{ title: "Registrar Reset Password", link: "/registrar_reset_password", icon: Settings, page_id: 73 }] },
+
   ];
-  const accountMenuGroups = [
+  const accountMenuGroups = [ 
     {
       key: "accountCreation", label: "Account Creation", icon: PersonAdd,
       items: [
