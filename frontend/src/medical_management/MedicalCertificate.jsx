@@ -5,8 +5,6 @@ import { SettingsContext } from "../App";
 import { FcPrint } from "react-icons/fc";
 import { useLocation } from "react-router-dom";
 import Search from '@mui/icons-material/Search';
-import Unauthorized from "../components/Unauthorized";
-import LoadingOverlay from "../components/LoadingOverlay";
 import SearchIcon from "@mui/icons-material/Search";
 import API_BASE_URL from "../apiConfig";
 
@@ -50,55 +48,7 @@ const MedicalCertificate = () => {
 
     }, [settings]);
 
-    const [hasAccess, setHasAccess] = useState(null);
-    const [loading, setLoading] = useState(false);
-
-    const pageId = 130;
-
-    const [employeeID, setEmployeeID] = useState("");
-
-    useEffect(() => {
-
-        const storedUser = localStorage.getItem("email");
-        const storedRole = localStorage.getItem("role");
-        const storedID = localStorage.getItem("person_id");
-        const storedEmployeeID = localStorage.getItem("employee_id");
-
-        if (storedUser && storedRole && storedID) {
-            setUser(storedUser);
-            setUserRole(storedRole);
-            setUserID(storedID);
-            setEmployeeID(storedEmployeeID);
-
-            if (storedRole === "registrar") {
-                checkAccess(storedEmployeeID);
-            } else {
-                window.location.href = "/login";
-            }
-        } else {
-            window.location.href = "/login";
-        }
-    }, []);
-
-    const checkAccess = async (employeeID) => {
-        try {
-            const response = await axios.get(`${API_BASE_URL}/api/page_access/${employeeID}/${pageId}`);
-            if (response.data && response.data.page_privilege === 1) {
-                setHasAccess(true);
-            } else {
-                setHasAccess(false);
-            }
-        } catch (error) {
-            console.error('Error checking access:', error);
-            setHasAccess(false);
-            if (error.response && error.response.data.message) {
-                console.log(error.response.data.message);
-            } else {
-                console.log("An unexpected error occurred.");
-            }
-            setLoading(false);
-        }
-    };
+   
 
     useEffect(() => {
         if (settings) {
@@ -407,16 +357,6 @@ const MedicalCertificate = () => {
     }, [searchQuery]);
 
 
-    // Put this at the very bottom before the return 
-    if (loading || hasAccess === null) {
-       return <LoadingOverlay open={loading} message="Loading..." />;
-    }
-
-    if (!hasAccess) {
-        return (
-            <Unauthorized />
-        );
-    }
 
 
 

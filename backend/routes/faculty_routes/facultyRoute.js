@@ -241,7 +241,7 @@ router.post(
       }
 
       const sql = `INSERT INTO prof_table (person_id, employee_id, fname, mname, lname, email, password, role, profile_image)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
       const values = [
         person_id || null,
         employee_id,
@@ -257,6 +257,12 @@ router.post(
       const [result] = await db3.query(sql, values);
       const prof_id = result.insertId;
 
+      // ✅ Force password change + disable OTP on first login
+      await db3.query(
+        `UPDATE prof_table SET force_password_change = 1, require_otp = 0 WHERE prof_id = ?`,
+        [prof_id]
+      );
+
       const sql2 = `INSERT INTO dprtmnt_profs_table (dprtmnt_id, prof_id) VALUES (?, ?)`;
       await db3.query(sql2, [dprtmnt_id, prof_id]);
 
@@ -268,9 +274,7 @@ router.post(
         message: `${roleLabel} (${actorId}) created professor account ${employee_id} - ${lname}, ${fname}.`,
       });
 
-      res
-        .status(201)
-        .json({ success: true, message: "Professor added successfully" });
+      res.status(201).json({ success: true, message: "Professor added successfully" });
     } catch (err) {
       console.error("Insert error:", err);
       res.json({ success: false, error: "Failed to add professor" });
@@ -331,64 +335,44 @@ router.put(
       if (password && profileImage) {
         const hashedPassword = await bcrypt.hash(password, 10);
         updateSQL = `
-        UPDATE prof_table
-        SET employee_id = ?, fname = ?, mname = ?, lname = ?, email = ?, password = ?, role = ?, profile_image = ?
-        WHERE prof_id = ?
-      `;
-        values = [
-          employee_id,
-          fname,
-          mname,
-          lname,
-          email,
-          hashedPassword,
-          role,
-          profileImage,
-          id,
-        ];
+          UPDATE prof_table
+          SET employee_id = ?, fname = ?, mname = ?, lname = ?, email = ?, password = ?, role = ?, profile_image = ?
+          WHERE prof_id = ?
+        `;
+        values = [employee_id, fname, mname, lname, email, hashedPassword, role, profileImage, id];
       } else if (password) {
         const hashedPassword = await bcrypt.hash(password, 10);
         updateSQL = `
-        UPDATE prof_table
-        SET employee_id = ?, fname = ?, mname = ?, lname = ?, email = ?, password = ?, role = ?
-        WHERE prof_id = ?
-      `;
-        values = [
-          employee_id,
-          fname,
-          mname,
-          lname,
-          email,
-          hashedPassword,
-          role,
-          id,
-        ];
+          UPDATE prof_table
+          SET employee_id = ?, fname = ?, mname = ?, lname = ?, email = ?, password = ?, role = ?
+          WHERE prof_id = ?
+        `;
+        values = [employee_id, fname, mname, lname, email, hashedPassword, role, id];
       } else if (profileImage) {
         updateSQL = `
-        UPDATE prof_table
-        SET employee_id = ?, fname = ?, mname = ?, lname = ?, email = ?, role = ?, profile_image = ?
-        WHERE prof_id = ?
-      `;
-        values = [
-          employee_id,
-          fname,
-          mname,
-          lname,
-          email,
-          role,
-          profileImage,
-          id,
-        ];
+          UPDATE prof_table
+          SET employee_id = ?, fname = ?, mname = ?, lname = ?, email = ?, role = ?, profile_image = ?
+          WHERE prof_id = ?
+        `;
+        values = [employee_id, fname, mname, lname, email, role, profileImage, id];
       } else {
         updateSQL = `
-        UPDATE prof_table
-        SET employee_id = ?, fname = ?, mname = ?, lname = ?, email = ?, role = ?
-        WHERE prof_id = ?
-      `;
+          UPDATE prof_table
+          SET employee_id = ?, fname = ?, mname = ?, lname = ?, email = ?, role = ?
+          WHERE prof_id = ?
+        `;
         values = [employee_id, fname, mname, lname, email, role, id];
       }
 
       await db3.query(updateSQL, values);
+
+      // ✅ If admin set a new password, force password change + disable OTP
+      if (password) {
+        await db3.query(
+          `UPDATE prof_table SET force_password_change = 1, require_otp = 0 WHERE prof_id = ?`,
+          [id]
+        );
+      }
 
       if (dprtmnt_id) {
         const [existing] = await db3.query(
@@ -555,7 +539,6 @@ router.post("/import_professors", CanCreate, async (req, res) => {
     conn = await db3.getConnection();
     await conn.beginTransaction();
 
-    // ✅ STEP 1: get all existing emails + employee_ids (ONE QUERY ONLY)
     const [existingRows] = await conn.query(
       `SELECT email, employee_id FROM prof_table`
     );
@@ -632,19 +615,19 @@ router.post("/import_professors", CanCreate, async (req, res) => {
         lname,
         email,
         hashedPassword,
-        1,
-        "faculty",
-        0
+        1,        // status
+        "faculty", // role
+        0,        // require_otp ✅ disabled
+        1         // force_password_change ✅
       ]);
 
       imported.push({ employee_id, email, password: temporaryPassword, dprtmnt_id });
     }
 
-    // ✅ STEP 2: BULK INSERT (VERY FAST)
     if (values.length > 0) {
       await conn.query(
         `INSERT INTO prof_table 
-        (employee_id, fname, mname, lname, email, password, status, role, require_otp)
+        (employee_id, fname, mname, lname, email, password, status, role, require_otp, force_password_change)
         VALUES ?`,
         [values]
       );
@@ -693,9 +676,7 @@ router.post("/import_professors", CanCreate, async (req, res) => {
 
   } catch (error) {
     if (conn) await conn.rollback();
-
     console.error("IMPORT ERROR:", error);
-
     res.status(500).json({
       success: false,
       message: "Import failed",
@@ -704,8 +685,6 @@ router.post("/import_professors", CanCreate, async (req, res) => {
   } finally {
     if (conn) conn.release();
   }
-
-
 });
 
 

@@ -59,7 +59,7 @@ const DepartmentSectionTagging = () => {
   const [hasAccess, setHasAccess] = useState(null);
   const [loading, setLoading] = useState(false);
   const [employeeID, setEmployeeID] = useState("");
-  const pageId = 148;
+  const pageId = 149;
 
   const getAuditHeaders = () => ({
     headers: {

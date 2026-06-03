@@ -12,6 +12,7 @@ import {
 import { Link } from "react-router-dom";
 import { Box, Typography } from "@mui/material";
 import API_BASE_URL from "../apiConfig";
+
 const CourseManagement = () => {
   const settings = useContext(SettingsContext);
 
@@ -104,13 +105,14 @@ const CourseManagement = () => {
     {
       label: "COURSE MANAGEMENT",
       items: [
-        { title: "PROGRAM TAGGING PANEL", path: "/program_tagging", icon: CollectionsBookmark, page_id: 35 },
-        { title: "PROGRAM PAYMENT", path: "/program_payment", icon: CollectionsBookmark, page_id: 111 },
-        { title: "PROGRAM PANEL FORM", path: "/program_panel", icon: LibraryBooks, page_id: 34 },
-        { title: "CREATE CURRICULUM", path: "/curriculum_panel", icon: EditNote, page_id: 18 },
-        { title: "COURSE PANEL FORM", path: "/course_panel", icon: MenuBook, page_id: 16 },
-        { title: "PROGRAM UNIT", path: "/program_unit", icon: MenuBook, page_id: 113 },
-        { title: "PREREQUISITE", path: "/prerequisite", icon: MenuBook, page_id: 112 },
+        { title: "Program Tagging Panel", link: "/program_tagging", icon: CollectionsBookmark, page_id: 35 },
+        { title: "Program Panel", link: "/program_panel", icon: LibraryBooks, page_id: 34 },
+        { title: "Curriculum Panel", link: "/curriculum_panel", icon: EditNote, page_id: 18 },
+        { title: "Course Panel", link: "/course_panel", icon: MenuBook, page_id: 16 },
+        { title: "NSTP Tagging Panel", link: "/nstp_tagging", icon: MenuBook, page_id: 148 },
+        { title: "Program Payment", link: "/program_payment", icon: LibraryBooks, page_id: 111 },
+        { title: "Program Units", link: "/program_unit", icon: MenuBook, page_id: 113 },
+        { title: "Prerequisite", link: "/prerequisite", icon: MenuBook, page_id: 112 },
       ],
     },
   ];
@@ -119,14 +121,14 @@ const CourseManagement = () => {
     return <LoadingOverlay open={loading} message="Loading..." />;
   if (!hasAccess) return <Unauthorized />;
 
- const backgroundImage = settings?.bg_image
+  const backgroundImage = settings?.bg_image
     ? `url(${API_BASE_URL}${settings.bg_image})`
-    : "linear-gradient(to right, #e0e0e0, #bdbdbd)"
+    : "linear-gradient(to right, #e0e0e0, #bdbdbd)";
 
   return (
     <Box
       sx={{
-        height: "calc(100vh - 100px)", // fixed viewport height
+        height: "calc(100vh - 100px)",
         width: "100%",
         backgroundImage,
         backgroundRepeat: "no-repeat",
@@ -140,7 +142,7 @@ const CourseManagement = () => {
         sx={{
           position: "absolute",
           inset: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.1)",
+          backgroundColor: "rgba(0, 0, 0, 0.1)",
           backdropFilter: "blur(0.5px)",
           WebkitBackdropFilter: "blur(0.5px)",
           zIndex: 0,
@@ -148,14 +150,13 @@ const CourseManagement = () => {
         }}
       />
 
-
       {/* Scrollable content */}
       <Box
         sx={{
           position: "relative",
           zIndex: 1,
-          height: "100%",        // take full height of parent
-          overflowY: "auto",     // ✅ THIS allows scrolling
+          height: "100%",
+          overflowY: "auto",
           padding: 2,
         }}
       >
@@ -193,7 +194,7 @@ const CourseManagement = () => {
                 {group.items.map((item, i) => {
                   const Icon = item.icon;
                   return (
-                    <Link key={i} to={item.path} className="relative">
+                    <Link key={i} to={item.link} className="relative"> {/* ✅ Fixed: was item.path */}
                       {/* ICON BOX */}
                       <div
                         className="bg-white p-4 rounded-lg absolute left-16 top-12"
@@ -236,8 +237,6 @@ const CourseManagement = () => {
           ))}
       </Box>
     </Box>
-
-
   );
 };
 

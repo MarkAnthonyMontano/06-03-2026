@@ -62,7 +62,6 @@ router.get("/student_list", async (req, res) => {
     let whereClause = "";
     let params = [];
 
-    // ✅ FAST SEARCH (index-friendly)
     if (search) {
       whereClause = `
         WHERE 
@@ -71,11 +70,10 @@ router.get("/student_list", async (req, res) => {
           pt.first_name LIKE ?
       `;
 
-      const searchValue = `${search}%`; // ✅ removed leading %
+      const searchValue = `${search}%`;
       params = [searchValue, searchValue, searchValue];
     }
 
-    // ✅ MAIN QUERY (FILTER FIRST, LESS JOINS)
     const listSql = `
       SELECT
         snt.student_number,
@@ -148,7 +146,6 @@ router.get("/student_list", async (req, res) => {
       });
     }
 
-    // ✅ LIGHTWEIGHT COUNT (no heavy joins)
     let countSql = `
       SELECT COUNT(*) as total
       FROM student_numbering_table snt
@@ -176,70 +173,54 @@ router.get("/student_list/:student_number", async (req, res) => {
 
   try {
     const sql = `
-SELECT
-    snt.student_number,
-    pt.person_id,
-    pt.last_name,
-    pt.first_name,
-    pt.middle_name,
-    pt.emailAddress,
-    pgt.program_code,
-    pgt.program_description,
-    dt.dprtmnt_name,
-    ylt.year_level_description
-
-FROM student_numbering_table snt
-
-INNER JOIN person_table pt
-ON snt.person_id = pt.person_id
-
-LEFT JOIN enrolled_subject es
-ON es.id = (
-    SELECT MAX(es2.id)
-    FROM enrolled_subject es2
-    WHERE es2.student_number = snt.student_number
-)
-
-LEFT JOIN curriculum_table ct
-ON es.curriculum_id = ct.curriculum_id
-
-LEFT JOIN program_table pgt
-ON ct.program_id = pgt.program_id
-
-LEFT JOIN dprtmnt_curriculum_table dct
-ON ct.curriculum_id = dct.curriculum_id
-
-LEFT JOIN dprtmnt_table dt
-ON dct.dprtmnt_id = dt.dprtmnt_id
-
-LEFT JOIN student_status_table sts
-ON sts.id = (
-    SELECT MAX(sst.id)
-    FROM student_status_table sst
-    WHERE sst.student_number = snt.student_number
-)
-
-LEFT JOIN year_level_table ylt
-ON sts.year_level_id = ylt.year_level_id
-
-WHERE snt.student_number = ?
-LIMIT 1
-`;
+      SELECT
+        snt.student_number,
+        pt.person_id,
+        pt.last_name,
+        pt.first_name,
+        pt.middle_name,
+        pt.emailAddress,
+        pgt.program_code,
+        pgt.program_description,
+        dt.dprtmnt_name,
+        ylt.year_level_description
+      FROM student_numbering_table snt
+      INNER JOIN person_table pt
+        ON snt.person_id = pt.person_id
+      LEFT JOIN enrolled_subject es
+        ON es.id = (
+          SELECT MAX(es2.id)
+          FROM enrolled_subject es2
+          WHERE es2.student_number = snt.student_number
+        )
+      LEFT JOIN curriculum_table ct
+        ON es.curriculum_id = ct.curriculum_id
+      LEFT JOIN program_table pgt
+        ON ct.program_id = pgt.program_id
+      LEFT JOIN dprtmnt_curriculum_table dct
+        ON ct.curriculum_id = dct.curriculum_id
+      LEFT JOIN dprtmnt_table dt
+        ON dct.dprtmnt_id = dt.dprtmnt_id
+      LEFT JOIN student_status_table sts
+        ON sts.id = (
+          SELECT MAX(sst.id)
+          FROM student_status_table sst
+          WHERE sst.student_number = snt.student_number
+        )
+      LEFT JOIN year_level_table ylt
+        ON sts.year_level_id = ylt.year_level_id
+      WHERE snt.student_number = ?
+      LIMIT 1
+    `;
 
     const [rows] = await db3.query(sql, [student_number]);
-
     res.json(rows);
   } catch (error) {
     console.error("FULL ERROR:", error);
-    console.error("RESPONSE:", error.response?.data);
-
-    res.status(500).json({
-      success: false,
-    });
+    res.status(500).json({ success: false });
   }
 });
 
-// ─── Student: Password Reset Reminder ───────────────────────────────────────
 router.put("/student_account/:person_id", async (req, res) => {
   const { person_id } = req.params;
   const { email, password, first_name, middle_name, last_name } = req.body;
@@ -247,9 +228,7 @@ router.put("/student_account/:person_id", async (req, res) => {
   let conn;
 
   try {
-    const normalizedEmail = String(email || "")
-      .trim()
-      .toLowerCase();
+    const normalizedEmail = String(email || "").trim().toLowerCase();
 
     if (!person_id || !normalizedEmail) {
       return res.status(400).json({
@@ -279,10 +258,10 @@ router.put("/student_account/:person_id", async (req, res) => {
 
     const [duplicateAccounts] = await conn.query(
       `SELECT ua.id
-   FROM user_accounts ua
-   WHERE LOWER(ua.email) = ? 
-     AND ua.person_id != ?
-   LIMIT 1`,
+       FROM user_accounts ua
+       WHERE LOWER(ua.email) = ? 
+         AND ua.person_id != ?
+       LIMIT 1`,
       [normalizedEmail, person_id],
     );
 
@@ -303,13 +282,7 @@ router.put("/student_account/:person_id", async (req, res) => {
       `UPDATE person_table
        SET first_name = ?, middle_name = ?, last_name = ?, emailAddress = ?
        WHERE person_id = ?`,
-      [
-        nextFirstName,
-        nextMiddleName || null,
-        nextLastName,
-        normalizedEmail,
-        person_id,
-      ],
+      [nextFirstName, nextMiddleName || null, nextLastName, normalizedEmail, person_id],
     );
 
     const [accountRows] = await conn.query(
@@ -320,17 +293,10 @@ router.put("/student_account/:person_id", async (req, res) => {
       [person_id],
     );
 
-    const hashedPassword = password
-      ? await bcrypt.hash(String(password), 10)
-      : null;
+    const hashedPassword = password ? await bcrypt.hash(String(password), 10) : null;
 
     if (accountRows.length > 0) {
-      const params = [
-        nextLastName,
-        nextMiddleName || null,
-        nextFirstName,
-        normalizedEmail,
-      ];
+      const params = [nextLastName, nextMiddleName || null, nextFirstName, normalizedEmail];
       let passwordSql = "";
 
       if (hashedPassword) {
@@ -346,19 +312,23 @@ router.put("/student_account/:person_id", async (req, res) => {
          WHERE id = ?`,
         params,
       );
+
+      // ✅ When admin sets a new password: force change + disable OTP
+      if (hashedPassword) {
+        await conn.query(
+          `UPDATE user_accounts
+           SET force_password_change = 1, require_otp = 0
+           WHERE id = ?`,
+          [accountRows[0].id]
+        );
+      }
     } else if (hashedPassword) {
+      // ✅ New account: force change + OTP disabled from the start
       await conn.query(
         `INSERT INTO user_accounts
-          (person_id, role, last_name, middle_name, first_name, email, password, status)
-         VALUES (?, 'student', ?, ?, ?, ?, ?, 1)`,
-        [
-          person_id,
-          nextLastName,
-          nextMiddleName || null,
-          nextFirstName,
-          normalizedEmail,
-          hashedPassword,
-        ],
+          (person_id, role, last_name, middle_name, first_name, email, password, status, force_password_change, require_otp)
+         VALUES (?, 'student', ?, ?, ?, ?, ?, 1, 1, 0)`,
+        [person_id, nextLastName, nextMiddleName || null, nextFirstName, normalizedEmail, hashedPassword],
       );
     }
 
@@ -366,14 +336,10 @@ router.put("/student_account/:person_id", async (req, res) => {
 
     const { actorId, actorRole } = getAuditActor(req);
     const roleLabel = formatAuditActorRole(actorRole);
-    const studentLabel = [nextLastName, nextFirstName, nextMiddleName]
-      .filter(Boolean)
-      .join(", ");
+    const studentLabel = [nextLastName, nextFirstName, nextMiddleName].filter(Boolean).join(", ");
     await insertStudentAccountAuditLog({
       req,
-      action: hashedPassword
-        ? "STUDENT_ACCOUNT_SAVE_WITH_PASSWORD"
-        : "STUDENT_ACCOUNT_SAVE",
+      action: hashedPassword ? "STUDENT_ACCOUNT_SAVE_WITH_PASSWORD" : "STUDENT_ACCOUNT_SAVE",
       message: `${roleLabel} (${actorId}) saved student account for Student (${studentLabel || `person_id ${person_id}`}).`,
     });
 

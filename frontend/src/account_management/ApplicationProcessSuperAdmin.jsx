@@ -1167,7 +1167,6 @@ const ApplicationProcessAdmin = () => {
         auditHeaders(),
       );
 
-      localStorage.setItem("force_password_change", "true");
 
       setSnackbar(
         `Applicant created! Applicant Number: ${res.data.applicant_number}`,

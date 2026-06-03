@@ -5,24 +5,33 @@ import Unauthorized from "../components/Unauthorized";
 import LoadingOverlay from "../components/LoadingOverlay";
 
 import {
-  Assignment,        // Requirements
-  MeetingRoom,       // Room
-  Class,             // Section
-  Timeline,          // Semester
-  ChangeCircle,      // Change Grade Period
-  Update,            // Year Update
-  Layers,            // Year Level
-  CalendarToday,     // Year Panel
-  DateRange,         // School Year Panel
-  Email,             // Email Template Manager
+  Assignment,
+  MeetingRoom,
+  Class,
+  Timeline,
+  ChangeCircle,
+  Update,
+  Layers,
+  CalendarToday,
+  DateRange,
+  Email,
   Settings,
-  Campaign,          // Announcement
+  Campaign,
+  School,           // ✅ Added
+  Grade,            // ✅ Added
+  EmojiEvents,      // ✅ Added
+  AccountTree,      // ✅ Added
+  People,           // ✅ Added
+  Assessment,       // ✅ Added
+  Payments,         // ✅ Added
+  HistoryEdu,       // ✅ Added
+  HelpOutline,      // ✅ Fixed: was imported as HelpOutlineIcon but used as HelpOutline
 } from "@mui/icons-material";
 
-import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import { Link } from "react-router-dom";
 import { Box, Typography } from "@mui/material";
 import API_BASE_URL from "../apiConfig";
+
 const SystemDashboardPanel = () => {
   const settings = useContext(SettingsContext);
 
@@ -30,39 +39,32 @@ const SystemDashboardPanel = () => {
   const [subtitleColor, setSubtitleColor] = useState("#555555");
   const [borderColor, setBorderColor] = useState("#000000");
   const [mainButtonColor, setMainButtonColor] = useState("#1976d2");
-  const [subButtonColor, setSubButtonColor] = useState("#ffffff");   // ✅ NEW
-  const [stepperColor, setStepperColor] = useState("#000000");       // ✅ NEW
+  const [subButtonColor, setSubButtonColor] = useState("#ffffff");
+  const [stepperColor, setStepperColor] = useState("#000000");
 
   const [fetchedLogo, setFetchedLogo] = useState(null);
   const [companyName, setCompanyName] = useState("");
   const [shortTerm, setShortTerm] = useState("");
   const [campusAddress, setCampusAddress] = useState("");
 
+  // ✅ Fixed: merged duplicate useEffects into one
   useEffect(() => {
     if (!settings) return;
 
-    // 🎨 Colors
-    if (settings.title_color) setTitleColor(settings.title_color);
-    if (settings.subtitle_color) setSubtitleColor(settings.subtitle_color);
-    if (settings.border_color) setBorderColor(settings.border_color);
-    if (settings.main_button_color) setMainButtonColor(settings.main_button_color);
-    if (settings.sub_button_color) setSubButtonColor(settings.sub_button_color);   // ✅ NEW
-    if (settings.stepper_color) setStepperColor(settings.stepper_color);           // ✅ NEW
+    setTitleColor(settings.title_color || "#000000");
+    setSubtitleColor(settings.subtitle_color || "#555555");
+    setBorderColor(settings.border_color || "#000000");
+    setMainButtonColor(settings.main_button_color || "#1976d2");
+    setSubButtonColor(settings.sub_button_color || "#ffffff");
+    setStepperColor(settings.stepper_color || "#000000");
 
-    // 🏫 Logo
-    if (settings.logo_url) {
-      setFetchedLogo(`${API_BASE_URL}${settings.logo_url}`);
-    } else {
-      setFetchedLogo(EaristLogo);
-    }
+    // ✅ Fixed: removed EaristLogo reference; fallback is just null
+    setFetchedLogo(settings.logo_url ? `${API_BASE_URL}${settings.logo_url}` : null);
 
-    // 🏷️ School Information
-    if (settings.company_name) setCompanyName(settings.company_name);
-    if (settings.short_term) setShortTerm(settings.short_term);
-    if (settings.campus_address) setCampusAddress(settings.campus_address);
-
+    setCompanyName(settings.company_name || "");
+    setShortTerm(settings.short_term || "");
+    setCampusAddress(settings.campus_address || "");
   }, [settings]);
-
 
   // Access Control
   const [userID, setUserID] = useState("");
@@ -70,24 +72,9 @@ const SystemDashboardPanel = () => {
   const [employeeID, setEmployeeID] = useState("");
   const [hasAccess, setHasAccess] = useState(null);
   const [loading, setLoading] = useState(false);
-
-  // ✅ NEW access map
   const [userAccessList, setUserAccessList] = useState({});
 
   const pageId = 95; // SYSTEM MANAGEMENT
-
-  // Load theme
-  useEffect(() => {
-    if (!settings) return;
-
-    setTitleColor(settings.title_color || "#000000");
-    setBorderColor(settings.border_color || "#000000");
-    setMainButtonColor(settings.main_button_color || "#1976d2");
-
-    if (settings.logo_url) {
-      setFetchedLogo(`${API_BASE_URL}${settings.logo_url}`);
-    }
-  }, [settings]);
 
   // Load user & access
   useEffect(() => {
@@ -126,7 +113,6 @@ const SystemDashboardPanel = () => {
     }
   };
 
-  // ✅ SAME access list logic as Admission
   const fetchUserAccessList = async (employeeID) => {
     try {
       const { data } = await axios.get(
@@ -144,87 +130,59 @@ const SystemDashboardPanel = () => {
     }
   };
 
-  // ✅ REAL SYSTEM MANAGEMENT MENU
   const groupedMenu = [
-    {
-      label: "ROOM & REQUIREMENTS MANAGEMENT",
+    { key: "roomManagement", label: "Room Management", icon: MeetingRoom,
+      items: [{ title: "Room Registration", link: "/room_registration", icon: MeetingRoom, page_id: 52 }] },
+    { key: "requirementsManagement", label: "Requirements Management", icon: Assignment,
+      items: [{ title: "Requirements Panel", link: "/requirements_form", icon: Assignment, page_id: 51 }] },
+    { key: "profileSettings", label: "Profile & Settings", icon: Settings,
       items: [
-        { title: "ROOM FORM", link: "/super_admin_room_registration", icon: MeetingRoom, page_id: 85 },
-        { title: "REQUIREMENTS PANEL", link: "/requirements_form", icon: Assignment, page_id: 51 },
-      ],
-    },
-    {
-      label: "SETTINGS & COMMUNICATION",
+        { title: `${shortTerm} Profile`, link: "/settings", icon: Settings, page_id: 74 },
+        { title: "Signature Upload", link: "/signature_upload", icon: Settings, page_id: 114 },
+      ]},
+    { key: "academicConfiguration", label: "Academic Configuration", icon: School,
       items: [
-        {
-          title: `${settings?.short_term || shortTerm} PROFILE`,
-          link: "/settings",
-          icon: Settings,
-          page_id: 74
-        },
-        { title: "EMAIL SENDER", link: "/email_template_manager", icon: Email, page_id: 67 },
-        { title: "ANNOUNCEMENT", link: "/announcement", icon: Campaign, page_id: 66 },
-        { title: "AUDIT LOGS", link: "/audit_logs", icon: HelpOutlineIcon, page_id: 95 },
-        {
-          title: `SIGNATURE UPLOAD`,
-          link: "/signature_upload",
-          icon: Settings,
-          page_id: 114
-        },
-      ],
-    },
-    {
-      label: "DATA MIGRATIONS",
+        { title: "Grade Conversion Management", link: "/grade_conversion_admin", icon: Settings, page_id: 144 },
+        { title: "Change Grading Period", link: "/change_grade_period", icon: ChangeCircle, page_id: 14 },
+        { title: "Student Grade File", link: "/student_grade_file", icon: Grade, page_id: 126 },
+        { title: "Academic Achiever Awardee's", link: "/honors_report", icon: EmojiEvents, page_id: 146 },
+      ]},
+    { key: "branchAdministration", label: "Branch Administration", icon: AccountTree,
+      items: [{ title: "Branch Management", link: "/admin_branches", icon: AccountTree, page_id: 138 }] },
+    { key: "communicationManagement", label: "Communication", icon: Campaign,
       items: [
-        { title: "MIGRATION DATA PANEL", link: "/migration_data_panel", icon: Settings, page_id: 114 },
-      ],
-    },
-    {
-      label: "SECTION & SEMESTER MANAGEMENT",
+        { title: "Email Sender", link: "/email_template_manager", icon: Email, page_id: 67 },
+        { title: "Announcement", link: "/announcement", icon: Campaign, page_id: 66 },
+      ]},
+    { key: "slotConfiguration", label: "Slot Configuration", icon: School,
+      items: [{ title: "Program Slot Remaining", link: "/program_slot_limit", icon: People, page_id: 110 }] },
+    { key: "sectionManagement", label: "Section Management", icon: Class,
+      items: [{ title: "Section Panel Form", link: "/section_panel", icon: Class, page_id: 57 }] },
+    { key: "semesterManagement", label: "Semester Management", icon: Timeline,
+      items: [{ title: "Semester Panel Form", link: "/semester_panel", icon: Timeline, page_id: 58 }] },
+    { key: "yearManagement", label: "Year Management", icon: CalendarToday,
       items: [
-        { title: "SECTION PANEL FORM", link: "/section_panel", icon: Class, page_id: 57 },
-        { title: "SEMESTER PANEL FORM", link: "/semester_panel", icon: Timeline, page_id: 58 },
-        { title: "CHANGE GRADING PERIOD", link: "/change_grade_period", icon: ChangeCircle, page_id: 14 },
-
-      ],
-    },
-    {
-      label: "PAYMENT MODULE / EVALUATION CRUD",
+        { title: "Year Level Panel Form", link: "/year_level_panel", icon: Layers, page_id: 63 },
+        { title: "Year Panel Form", link: "/year_panel", icon: CalendarToday, page_id: 64 },
+        { title: "School Year Panel", link: "/school_year_panel", icon: DateRange, page_id: 55 },
+      ]},
+    { key: "evaluationManagement", label: "Evaluation Management", icon: Assessment,
       items: [
-
-        { title: "EVALUATION MANAGEMENT", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "TOSF CRUD", link: "/tosf_crud", icon: HelpOutlineIcon, page_id: 99 },
-        { title: "PAYMENT EXPORTING MODULE", link: "/payment_exporting_module", icon: HelpOutlineIcon, page_id: 116 },
-        { title: "STUDENT SCHOLARSHIP LIST", link: "/student_scholarship_list", icon: HelpOutlineIcon, page_id: 129 },
-        { title: "RECEIPT COUNTER ASSIGNMENT", link: "/assign_receipt_counter", icon: HelpOutlineIcon, page_id: 122 },
-        { title: "MATRICULATION PAYMENT MODULE", link: "/matriculation_payment", icon: HelpOutlineIcon, page_id: 121 },
-      ],
-    },
-    {
-      label: "YEAR & SCHOOL MANAGEMENT",
+        { title: "Evaluation Management", link: "/evaluation_crud", icon: HelpOutline, page_id: 23 },
+        { title: "TOSF CRUD", link: "/tosf_crud", icon: HelpOutline, page_id: 99 },
+      ]},
+    { key: "paymentManagement", label: "Payment Management", icon: Payments,
       items: [
-        { title: "YEAR LEVEL PANEL FORM", link: "/year_level_panel", icon: Layers, page_id: 63 },
-        { title: "YEAR PANEL FORM", link: "/year_panel", icon: CalendarToday, page_id: 64 },
-        { title: "SCHOOL YEAR PANEL", link: "/school_year_panel", icon: DateRange, page_id: 55 },
-      ],
-    },
-    {
-      label: "SYSTEM CONFIGURATION",
-      items: [
-        { title: "SCHOOL YEAR AND SEMESTER", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "GRADE POSTING", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "CUT-OFF REGISTRATION", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "CURRICULUM EVALUATION DISPLAY", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "STUDENT ENROLLMENT CUT OFF", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "REGISTRATION PERIODS", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "NAME AND DESIGNATION SIGNATURE", link: "/signature_upload", icon: HelpOutlineIcon, page_id: 114 },
-        { title: "FACULTY LOADING CUT OFF", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "OVERDUE INC FINAL GRADE", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "SECTION OFFERING CUT OFF", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "REGISTRATION FORM NO.", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-        { title: "BATCH UPDATE (STUDENT ENROLLMENT)", link: "/evaluation_crud", icon: HelpOutlineIcon, page_id: 23 },
-      ],
-    },
+        { title: "Payment Exporting Module", link: "/payment_exporting_module", icon: HelpOutline, page_id: 116 },
+        { title: "Receipt Counter Assignment", link: "/assign_receipt_counter", icon: HelpOutline, page_id: 122 },
+        { title: "Matriculation Payment", link: "/matriculation_payment", icon: HelpOutline, page_id: 121 },
+      ]},
+    { key: "scholarshipManagement", label: "Scholarship Management", icon: School,
+      items: [{ title: "Student Scholarship List", link: "/student_scholarship_list", icon: HelpOutline, page_id: 116 }] },
+    { key: "systemLogs", label: "System Logs", icon: HistoryEdu,
+      items: [{ title: "Audit Logs", link: "/audit_logs", icon: HistoryEdu, page_id: 154 }] },
+    { key: "registrarResetPasswords", label: "Reset Password", icon: Settings,
+      items: [{ title: "Registrar Reset Password", link: "/registrar_reset_password", icon: Settings, page_id: 73 }] },
   ];
 
   if (loading || hasAccess === null)
@@ -234,12 +192,12 @@ const SystemDashboardPanel = () => {
 
   const backgroundImage = settings?.bg_image
     ? `url(${API_BASE_URL}${settings.bg_image})`
-    : "linear-gradient(to right, #e0e0e0, #bdbdbd)"
+    : "linear-gradient(to right, #e0e0e0, #bdbdbd)";
 
   return (
     <Box
       sx={{
-        height: "calc(100vh - 100px)", // fixed viewport height
+        height: "calc(100vh - 100px)",
         width: "100%",
         backgroundImage,
         backgroundRepeat: "no-repeat",
@@ -261,14 +219,13 @@ const SystemDashboardPanel = () => {
         }}
       />
 
-
       {/* Scrollable content */}
       <Box
         sx={{
           position: "relative",
           zIndex: 1,
-          height: "100%",        // take full height of parent
-          overflowY: "auto",     // ✅ THIS allows scrolling
+          height: "100%",
+          overflowY: "auto",
           padding: 2,
         }}
       >

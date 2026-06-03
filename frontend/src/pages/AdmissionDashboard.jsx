@@ -6,7 +6,6 @@ import LoadingOverlay from "../components/LoadingOverlay";
 import { Box, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 
-// ✅ Import only the icons you actually use
 import {
   ListAltOutlined,
   AccountCircle,
@@ -33,20 +32,24 @@ import {
   FactCheck,
   ListAlt,
   ContactEmergency,
+  AccessTime,       // ✅ Fixed: was AccessTimeIcon (wrong name)
+  PersonAdd,        // ✅ Added missing import
+  Campaign,         // ✅ Added missing import
 } from "@mui/icons-material";
+
 import AnalyticsIcon from "@mui/icons-material/Analytics";
-import CampaignIcon from '@mui/icons-material/Campaign';
+import CampaignIcon from "@mui/icons-material/Campaign";
 import API_BASE_URL from "../apiConfig";
 
 const AdmissionDashboardPanel = () => {
   const settings = useContext(SettingsContext);
 
-  // 🌈 Theme Colors
+  // Theme Colors
   const [titleColor, setTitleColor] = useState("#000000");
   const [borderColor, setBorderColor] = useState("#000000");
   const [mainButtonColor, setMainButtonColor] = useState("#1976d2");
 
-  // 🏫 School Info
+  // School Info
   const [fetchedLogo, setFetchedLogo] = useState(null);
   const [companyName, setCompanyName] = useState("");
   const [shortTerm, setShortTerm] = useState("");
@@ -65,7 +68,7 @@ const AdmissionDashboardPanel = () => {
     setCampusAddress(settings.campus_address || "");
   }, [settings]);
 
-  // 👤 User & Access Control
+  // User & Access Control
   const [userID, setUserID] = useState("");
   const [userRole, setUserRole] = useState("");
   const [employeeID, setEmployeeID] = useState("");
@@ -73,8 +76,12 @@ const AdmissionDashboardPanel = () => {
   const [loading, setLoading] = useState(false);
   const [userAccessList, setUserAccessList] = useState({});
 
-
   const pageId = 92;
+
+  // ✅ Fixed: defined missing class roster variables
+  const classRosterEnrollmentLink = "/class_roster_enrollment";
+  const classRosterRegistrarLink = "/class_roster_registrar";
+  const isClassRosterActive = (link) => window.location.pathname === link;
 
   useEffect(() => {
     const storedUser = localStorage.getItem("email");
@@ -87,8 +94,8 @@ const AdmissionDashboardPanel = () => {
       setUserID(storedID);
 
       if (storedRole === "registrar") {
-        checkAccess(storedEmployeeID);      // ✅ Check if user can access THIS dashboard
-        fetchUserAccessList(storedEmployeeID);    // ✅ Load all allowed pages for filtering
+        checkAccess(storedEmployeeID);
+        fetchUserAccessList(storedEmployeeID);
       } else {
         window.location.href = "/login";
       }
@@ -97,11 +104,12 @@ const AdmissionDashboardPanel = () => {
     }
   }, []);
 
-
   const checkAccess = async (employeeID) => {
     try {
       setLoading(true);
-      const response = await axios.get(`${API_BASE_URL}/api/page_access/${employeeID}/${pageId}`);
+      const response = await axios.get(
+        `${API_BASE_URL}/api/page_access/${employeeID}/${pageId}`
+      );
       setHasAccess(response.data?.page_privilege === 1);
     } catch (error) {
       console.error("Error checking access:", error);
@@ -113,7 +121,9 @@ const AdmissionDashboardPanel = () => {
 
   const fetchUserAccessList = async (employeeID) => {
     try {
-      const { data } = await axios.get(`${API_BASE_URL}/api/page_access/${employeeID}`);
+      const { data } = await axios.get(
+        `${API_BASE_URL}/api/page_access/${employeeID}`
+      );
 
       const accessMap = data.reduce((acc, item) => {
         acc[item.page_id] = item.page_privilege === 1;
@@ -126,91 +136,92 @@ const AdmissionDashboardPanel = () => {
     }
   };
 
-
-
   const groupedMenu = [
     {
       label: "ADMISSION OFFICE",
       items: [
-        { title: "APPLICANT LIST", link: "/applicant_list_admin", icon: ListAltOutlined, page_id: 7 },
-        { title: "APPLICANT FORM", link: "/admin_dashboard1", icon: AccountCircle, page_id: 1 },
-        { title: "DOCUMENTS SUBMITTED", link: "/student_requirements", icon: Description, page_id: 61 },
-        { title: "EXAMINATION PERMIT", link: "/registrar_examination_profile", icon: Badge, page_id: 48 },
-        { title: "ENTRANCE EXAMINATION SCORES", link: "/applicant_scoring", icon: Score, page_id: 8 },
-        { title: "ROOM REGISTRATION", link: "/room_registration", icon: MeetingRoom, page_id: 52 },
-        { title: "VERIFY DOCUMENTS SCHEDULE MANAGEMENT", link: "/verify_document_schedule", icon: People, page_id: 115 },
-        { title: "VERIFY DOCUMENTS SCHEDULE", link: "/verify_schedule", icon: People, page_id: 118 },
-        { title: "EVALUATOR SCHEDULE MANAGEMENT", link: "/evaluator_schedule_room_list", icon: People, page_id: 119 },
-        { title: "ENTRANCE EXAM ROOM ASSIGNMENT", link: "/assign_entrance_exam", icon: MeetingRoom, page_id: 9 },
-        { title: "ENTRANCE EXAM SCHEDULE MANAGEMENT", link: "/assign_schedule_applicant", icon: EditCalendar, page_id: 11 },
-        { title: "PROCTOR'S APPLICANT LIST", link: "/admission_schedule_room_list", icon: People, page_id: 33 },
-        { title: "ANNOUNCEMENT FOR ADMISSION", link: "/announcement_for_admission", icon: CampaignIcon, page_id: 98 },
-        { title: "PROGRAM SLOT REMAINING", link: "/program_slot_limit", icon: People, page_id: 110 },
-       
+        { title: "Applicant List", link: "/applicant_list_admin", icon: ListAltOutlined, page_id: 7 },
+        { title: "Applicant Profile", link: "/admin_dashboard1", icon: AccountCircle, page_id: 1 },
+        { title: "Applicant Online Requirements", link: "/student_requirements", icon: FolderCopy, page_id: 61 },
+        { title: "Verify Schedule Mgmt", link: "/verify_schedule", icon: EditCalendar, page_id: 118 },
+        { title: "Exam Schedule Mgmt", link: "/assign_schedule_applicant", icon: EditCalendar, page_id: 11 },
+        { title: "Examination Permit", link: "/registrar_examination_profile", icon: Badge, page_id: 48 },
+        { title: "Entrance Exam Scores", link: "/applicant_scoring", icon: Score, page_id: 8 },
+        { title: "Verify Schedule Assignment", link: "/verify_document_schedule", icon: AccessTime, page_id: 115 }, // ✅ Fixed
+        { title: "Evaluator Applicant List", link: "/evaluator_schedule_room_list", icon: People, page_id: 120 },
+        { title: "Exam Room Assignment", link: "/assign_entrance_exam", icon: AccessTime, page_id: 9 },           // ✅ Fixed
+        { title: "Proctor's Applicant List", link: "/admission_schedule_room_list", icon: People, page_id: 33 },
+        { title: "Subject Management", link: "/applicant_exam_subjects", icon: School, page_id: 145 },            // ✅ Fixed: was SchoolIcon
+        { title: "Announcement", link: "/announcement_for_admission", icon: Campaign, page_id: 98 },              // ✅ Fixed
+        { title: "Application Process Admin", link: "/application_process_admin", icon: PersonAdd, page_id: 139 },// ✅ Fixed
       ],
     },
-
     {
       label: "ENROLLMENT OFFICER",
       items: [
-        { title: "APPLICANT LIST", link: "/applicant_list", icon: ListAlt, page_id: 6 },
-        { title: "APPLICANT FORM", link: "/registrar_dashboard1", icon: AccountCircle, page_id: 43 },
-        { title: "DOCUMENTS SUBMITTED", link: "/registrar_requirements", icon: FolderCopy, page_id: 49 },
-        { title: "QUALIFYING / INTERVIEW EXAM SCORES", link: "/qualifying_interview_exam_scores", icon: Assessment, page_id: 37 },
-        { title: "STUDENT NUMBERING FOR COLLEGE", link: "/student_numbering_per_college", icon: FormatListNumbered, page_id: 60 },
-        { title: "COURSE TAGGING", link: "/course_tagging_for_college", icon: Class, page_id: 124 },
-        { title: "QUALIFYING / INTERVIEW ROOM MANAGEMENT", link: "/assign_qualifying_interview_exam", icon: MeetingRoom, page_id: 10 },
-        { title: "QUALIFYING / INTERVIEW SCHEDULE MANAGEMENT", link: "/assign_schedule_applicants_qualifying_interview", icon: EditCalendar, page_id: 12 },
-        { title: "QUALIFYING / INTERVIEWER APPLICANT LIST", link: "/enrollment_schedule_room_list", icon: People, page_id: 36 },
-        { title: "SEARCH CERTIFICATE OF REGISTRATION", link: "/search_cor_for_college", icon: Search, page_id: 125 },
+        { title: "Applicant List", link: "/applicant_list", icon: ListAlt, page_id: 6 },
+        { title: "Applicant Profile", link: "/registrar_dashboard1", icon: AccountCircle, page_id: 43 },
+        { title: "Applicant Online Requirements", link: "/registrar_requirements", icon: FolderCopy, page_id: 49 },
+        { title: "Entrance Examination Score", link: "/entrance_examination_score", icon: Assessment, page_id: 151 },
+        { title: "Qualifying Schedule Mgmt", link: "/assign_schedule_applicants_qualifying_interview", icon: EditCalendar, page_id: 12 },
+        { title: "Qualifying / Interview Scores", link: "/qualifying_interview_exam_scores", icon: Assessment, page_id: 37 },
+        { title: "Student Numbering", link: "/student_numbering_per_college", icon: FormatListNumbered, page_id: 60 },
+        { title: "Student List", link: "/student_list_for_enrollment", icon: ListAlt, page_id: 137 },
+        { title: "Student Profile", link: "/official_student_dashboard1", icon: AccountCircle, page_id: 43 },
+        { title: "Student Online Requirements", link: "/student_official_requirements", icon: FolderCopy, page_id: 124 },
+        { title: "Course Tagging", link: "/course_tagging_for_college", icon: Class, page_id: 124 },
+        { title: "Course Tagging For Summer", link: "/summer_tagging_for_college", icon: Class, page_id: 141 },
+        { title: "Search COR", link: "/search_cor_for_college", icon: Search, page_id: 125 },
+        { title: "Class List", link: classRosterEnrollmentLink, icon: Class, page_id: 152 },                        // ✅ Fixed: removed activeCheck (unused in render)
+        { title: "Qualifying Room Mgmt", link: "/assign_qualifying_interview_exam", icon: AccessTime, page_id: 10 }, // ✅ Fixed
+        { title: "Interviewer Applicant List", link: "/enrollment_schedule_room_list", icon: People, page_id: 36 },
       ],
     },
-
     {
       label: "MEDICAL AND DENTAL SERVICES",
       items: [
-        { title: "APPLICANT LIST", link: "/medical_applicant_list", icon: ListAltOutlined, page_id: 24 },
-        { title: "APPLICANT FORM", link: "/medical_dashboard1", icon: AccountCircle, page_id: 25 },
-        { title: "DOCUMENTS SUBMITTED", link: "/medical_requirements", icon: Description, page_id: 30 },
-        { title: "MEDICAL REQUIREMENTS", link: "/medical_requirements_form", icon: MedicalServices, page_id: 31 },
-        { title: "DENTAL ASSESSMENT", link: "/dental_assessment", icon: HealthAndSafety, page_id: 19 },
-        { title: "PHYSICAL AND NEUROLOGICAL EXAMINATION", link: "/physical_neuro_exam", icon: Psychology, page_id: 32 },
-        { title: "HEALTH RECORDS CERTIFICATE", link: "/health_record", },
-        { title: "MEDICAL CERTIFICATE", link: "/medical_certificate", },
+        { title: "Student List", link: "/medical_student_list", icon: ListAltOutlined, page_id: 24 },
+        { title: "Student Profile", link: "/medical_dashboard1", icon: AccountCircle, page_id: 25 },
+        { title: "Student Online Requirements", link: "/medical_requirements", icon: FolderCopy, page_id: 30 },
+        { title: "Medical Requirements", link: "/medical_requirements_form", icon: MedicalServices, page_id: 31 },
+        { title: "Dental Assessment", link: "/dental_assessment", icon: HealthAndSafety, page_id: 19 },
+        { title: "Physical & Neuro Exam", link: "/physical_neuro_exam", icon: Psychology, page_id: 32 },
+        { title: "Health Records Certificate", link: "/health_record", icon: Description, page_id: 33 },           // ✅ Fixed: added icon + page_id
+        { title: "Medical Certificate", link: "/medical_certificate", icon: LocalHospital, page_id: 34 },          // ✅ Fixed: added icon + page_id
       ],
     },
-
     {
       label: "REGISTRAR'S OFFICE",
       items: [
-        { title: "APPLICANT LIST", link: "/super_admin_applicant_list", icon: ListAltOutlined, page_id: 80 },
-        { title: "STUDENT NUMBERING PANEL", link: "/student_numbering", icon: Numbers, page_id: 59 },
-        { title: "COURSE TAGGING", link: "/course_tagging", icon: Class, page_id: 17 },
-        { title: "STUDENT LIST", link: "/student_list", icon: ListAltOutlined, page_id: 104 },
-        { title: "APPLICANT FORM", link: "/readmission_dashboard1", icon: AccountCircle, page_id: 38 },
-        { title: "SUBMITTED DOCUMENTS", link: "/submitted_documents", icon: Description, page_id: 106 },
-        { title: "CLASS LIST", link: "/class_roster", icon: Class, page_id: 15 },
-        { title: "SEARCH CERTIFICATE OF REGISTRATION", link: "/search_cor", icon: Search, page_id: 56 },
-        { title: "REPORT OF GRADES", link: "/report_of_grades", icon: Assessment, page_id: 50 },
-        { title: "TRANSCRIPT OF RECORDS", link: "/transcript_of_records", icon: HistoryEdu, page_id: 62 },
-        { title: "GRADING EVALUATION FOR REGISTRAR", link: "/grading_evaluation_for_registrar", icon: AccountCircle, page_id: 105 },
-        { title: "COR EXPORTING MODULE", link: "/cor_exporting_module", icon: AccountCircle, page_id: 117 },
+        { title: "Applicant List", link: "/super_admin_applicant_list", icon: ListAltOutlined, page_id: 80 },
+        { title: "Student Numbering Panel", link: "/student_numbering", icon: Numbers, page_id: 59 },
+        { title: "Course Tagging", link: "/course_tagging", icon: Class, page_id: 17 },
+        { title: "Course Tagging For Summer", link: "/course_tagging_for_summer", icon: Class, page_id: 140 },
+        { title: "Student List", link: "/student_list", icon: ListAltOutlined, page_id: 104 },
+        { title: "Student Profile", link: "/readmission_dashboard1", icon: AccountCircle, page_id: 38 },
+        { title: "Student Online Requirements", link: "/submitted_documents", icon: FolderCopy, page_id: 106 },
+        { title: "Class List", link: classRosterRegistrarLink, icon: Class, page_id: 15 },                         // ✅ Fixed: removed activeCheck
+        { title: "Search COR", link: "/search_cor", icon: Search, page_id: 56 },
+        { title: "Report of Grades", link: "/report_of_grades", icon: Assessment, page_id: 50 },
+        { title: "Transcript of Records", link: "/transcript_of_records", icon: HistoryEdu, page_id: 62 },
+        { title: "Grading Evaluation", link: "/grading_evaluation_for_registrar", icon: FactCheck, page_id: 105 },
+        { title: "COR Exporting Module", link: "/cor_exporting_module", icon: FolderCopy, page_id: 117 },
       ],
     },
   ];
 
-
-  if (loading || hasAccess === null) return <LoadingOverlay open={loading} message="Loading..." />;
+  if (loading || hasAccess === null)
+    return <LoadingOverlay open={loading} message="Loading..." />;
   if (!hasAccess) return <Unauthorized />;
 
   const backgroundImage = settings?.bg_image
     ? `url(${API_BASE_URL}${settings.bg_image})`
-    : "linear-gradient(to right, #e0e0e0, #bdbdbd)"
+    : "linear-gradient(to right, #e0e0e0, #bdbdbd)";
 
   return (
     <Box
       sx={{
-        height: "calc(100vh - 100px)", // fixed viewport height
+        height: "calc(100vh - 100px)",
         width: "100%",
         backgroundImage,
         backgroundRepeat: "no-repeat",
@@ -237,17 +248,17 @@ const AdmissionDashboardPanel = () => {
         sx={{
           position: "relative",
           zIndex: 1,
-          height: "100%",        // take full height of parent
-          overflowY: "auto",     // ✅ THIS allows scrolling
+          height: "100%",
+          overflowY: "auto",
           padding: 2,
         }}
       >
         {groupedMenu
-          .map(group => ({
+          .map((group) => ({
             ...group,
-            items: group.items.filter(item => userAccessList[item.page_id]),
+            items: group.items.filter((item) => userAccessList[item.page_id]),
           }))
-          .filter(group => group.items.length > 0)
+          .filter((group) => group.items.length > 0)
           .map((group, idx) => (
             <Box key={idx} sx={{ mb: 5 }}>
               {/* Group Title */}
@@ -322,8 +333,6 @@ const AdmissionDashboardPanel = () => {
       </Box>
     </Box>
   );
-
-
 };
 
 export default AdmissionDashboardPanel;

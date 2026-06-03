@@ -404,8 +404,7 @@ const RegisterRegistrar = () => {
                     },
                 });
 
-                localStorage.setItem("force_password_change", "true");
-                // ✅ SUCCESS SNACKBAR
+            
                 setSnackbarMessage("Registrar added successfully.");
                 setSnackbarSeverity("success");
             }

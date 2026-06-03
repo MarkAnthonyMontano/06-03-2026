@@ -1,7 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
 const nodemailer = require("nodemailer");
-const { db3 } = require("../database/database");
+const { db, db3 } = require("../database/database");
 const { insertAuditLogEnrollment } = require("../../utils/auditLogger");
 
 const router = express.Router();
@@ -101,11 +101,18 @@ router.post("/superadmin-get-registrar", async (req, res) => {
 ============================================================ */
 router.post("/superadmin-reset-registrar", async (req, res) => {
   const { email } = req.body;
+  let connection;
 
   try {
     if (!email) {
       return res.status(400).json({
         message: "Email is required.",
+      });
+    }
+
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+      return res.status(500).json({
+        message: "Email service is not configured. Please set EMAIL_USER and EMAIL_PASS.",
       });
     }
 
@@ -131,23 +138,14 @@ router.post("/superadmin-reset-registrar", async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    await db3.query(
-      `
-      UPDATE user_accounts
-      SET password = ?,
-          force_password_change = 1
-      WHERE email = ?
-      `,
-      [hashedPassword, email]
-    );
-
     let shortTerm = "Institution";
 
     try {
-      const [settings] = await db3.query(
+      const [settings] = await db.query(
         `
         SELECT short_term
         FROM company_settings
+        WHERE id = 1
         LIMIT 1
         `
       );
@@ -165,12 +163,34 @@ router.post("/superadmin-reset-registrar", async (req, res) => {
       },
     });
 
+    await transporter.verify();
+
+    connection = await db3.getConnection();
+    await connection.beginTransaction();
+
+    await connection.query(
+      `
+      UPDATE user_accounts
+      SET password = ?,
+          force_password_change = 1
+      WHERE email = ?
+        AND role = 'registrar'
+      `,
+      [hashedPassword, email]
+    );
+
     const info = await transporter.sendMail({
       from: `"${shortTerm} - Information System" <${process.env.EMAIL_USER}>`,
       to: email,
       subject: "Registrar Password Reset",
       text: `Your new temporary password is: ${newPassword}\n\nPlease change it after logging in.`,
     });
+
+    if (info.rejected?.length) {
+      throw new Error(`Email was rejected for: ${info.rejected.join(", ")}`);
+    }
+
+    await connection.commit();
 
     console.log("Message sent:", info);
 
@@ -193,12 +213,22 @@ router.post("/superadmin-reset-registrar", async (req, res) => {
       message: "Password reset successfully. Email sent.",
     });
   } catch (err) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Reset registrar rollback error:", rollbackError);
+      }
+    }
+
     console.error("Reset registrar error:", err);
     console.error(err.stack);
 
     return res.status(500).json({
       message: err.message || "Internal server error",
     });
+  } finally {
+    if (connection) connection.release();
   }
 });
 

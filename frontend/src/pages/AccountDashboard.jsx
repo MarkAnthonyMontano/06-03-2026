@@ -13,6 +13,9 @@ import {
   TableChart,
   Security,
   Search,
+  Badge,
+  Assignment,
+  FolderCopy,
 } from "@mui/icons-material";
 
 import { Link } from "react-router-dom";
@@ -36,7 +39,7 @@ const AccountDashboard = () => {
   const [hasAccess, setHasAccess] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // ✅ Access List Map
+  // Access List Map
   const [userAccessList, setUserAccessList] = useState({});
 
   const pageId = 96; // ACCOUNT MANAGEMENT
@@ -87,7 +90,6 @@ const AccountDashboard = () => {
     }
   };
 
-  // ✅ ACCESS LOADER
   const fetchUserAccessList = async (employeeID) => {
     try {
       const { data } = await axios.get(
@@ -105,55 +107,54 @@ const AccountDashboard = () => {
     }
   };
 
-  // ✅ REAL PAGE IDs BASED ON YOUR DATABASE
   const groupedMenu = [
     {
-      label: "SETTINGS",
+      key: "accountCreation", label: "Account Creation", icon: PersonAdd,
       items: [
-        { title: "SETTINGS", path: "/registrar_reset_password", icon: Settings, page_id: 73 },
-        { title: "STUDENT GRADE FILE", path: "/student_grade_file", icon: Settings, page_id: 126 }
+        { title: "Add Faculty Accounts", link: "/register_prof", icon: PersonAdd, page_id: 70 },
+        { title: "Add Registrar Account", link: "/register_registrar", icon: AdminPanelSettings, page_id: 71 },
+        { title: "Create Student Account", link: "/student_accounts", icon: School, page_id: 143 },
+        { title: "Super Admin Application Process", link: "/application_super_admin", icon: School, page_id: 148 },
       ],
     },
     {
-      label: "ACCOUNT CREATION",
+      key: "facultyManagement", label: "Faculty Management", icon: SupervisorAccount,
       items: [
-        { title: "ADD FACULTY ACCOUNTS", path: "/register_prof", icon: PersonAdd, page_id: 70 },
-        { title: "ADD REGISTRAR ACCOUNT", path: "/register_registrar", icon: PersonAdd, page_id: 71 },
-        { title: "ADD STUDENT ACCOUNT", path: "/register_student", icon: PersonAdd, page_id: 72 },
-        { title: "PROFESSOR EDUCATION ", path: "/superadmin_professor_education", icon: PersonAdd, page_id: 109 },
+        { title: "Professor Education", link: "/superadmin_professor_education", icon: School, page_id: 109 },
       ],
     },
-
     {
-      label: "ACCOUNT INFORMATION",
+      key: "applicantManagement", label: "Applicant Management", icon: Badge,
       items: [
-        { title: "APPLICANT INFORMATION", path: "/super_admin_applicant_dashboard1", icon: Info, page_id: 75 },
-        { title: "UPLOAD REQUIREMENTS", path: "/super_admin_requirements_uploader", icon: Info, page_id: 84 },
-        { title: "STUDENT INFORMATION", path: "/super_admin_student_dashboard1", icon: Info, page_id: 86 },
-
+        { title: "Applicant Information", link: "/super_admin_applicant_dashboard1", icon: Info, page_id: 75 },
+        { title: "Applicant Online Requirements", link: "/applicant_requirements_uploader", icon: Assignment, page_id: 84 },
       ],
     },
-
     {
-      label: "USER PAGE ACCESS & PAGE TABLE",
+      key: "studentManagement", label: "Student Management", icon: School,
       items: [
-        { title: "USER PAGE ACCESS", path: "/user_page_access", icon: Security, page_id: 72 },
-        { title: "PAGE TABLE", path: "/page_crud", icon: TableChart, page_id: 72 },
+        { title: "Student Information", link: "/super_admin_student_dashboard1", icon: Info, page_id: 86 },
+        { title: "Student Online Requirements", link: "/student_requirements_uploader", icon: Assignment, page_id: 150 },
+        { title: "Archive", link: "/archived", icon: FolderCopy, page_id: 142 },
       ],
     },
-
     {
-      label: "RESET PASSWORD MANAGEMENT",
+      key: "accessControl", label: "Access Control", icon: Security,
       items: [
-
-        { title: "APPLICANT RESET PASSWORD", path: "/superadmin_applicant_reset_password", icon: People, page_id: 81 },
-        { title: "STUDENT RESET PASSWORD", path: "/superadmin_student_reset_password", icon: School, page_id: 91 },
-        { title: "FACULTY RESET PASSWORD", path: "/superadmin_faculty_reset_password", icon: SupervisorAccount, page_id: 82 },
-        { title: "REGISTRAR RESET PASSWORD", path: "/superadmin_registrar_reset_password", icon: AdminPanelSettings, page_id: 83 },
+        { title: "User Page Access", link: "/user_page_access", icon: Security, page_id: 72 },
+        { title: "Page Table", link: "/page_crud", icon: TableChart, page_id: 72 },
+      ],
+    },
+    {
+      key: "passwordManagement", label: "Password Management", icon: LockReset,
+      items: [
+        { title: "Applicant Reset Password", link: "/superadmin_applicant_reset_password", icon: People, page_id: 81 },
+        { title: "Student Reset Password", link: "/superadmin_student_reset_password", icon: School, page_id: 91 },
+        { title: "Faculty Reset Password", link: "/superadmin_faculty_reset_password", icon: SupervisorAccount, page_id: 82 },
+        { title: "Registrar Reset Password", link: "/superadmin_registrar_reset_password", icon: AdminPanelSettings, page_id: 83 },
       ],
     },
   ];
-
 
   if (loading || hasAccess === null)
     return <LoadingOverlay open={loading} message="Loading..." />;
@@ -162,12 +163,12 @@ const AccountDashboard = () => {
 
   const backgroundImage = settings?.bg_image
     ? `url(${API_BASE_URL}${settings.bg_image})`
-    : "linear-gradient(to right, #e0e0e0, #bdbdbd)"
+    : "linear-gradient(to right, #e0e0e0, #bdbdbd)";
 
   return (
     <Box
       sx={{
-        height: "calc(100vh - 100px)", // fixed viewport height
+        height: "calc(100vh - 100px)",
         width: "100%",
         backgroundImage,
         backgroundRepeat: "no-repeat",
@@ -189,14 +190,13 @@ const AccountDashboard = () => {
         }}
       />
 
-
       {/* Scrollable content */}
       <Box
         sx={{
           position: "relative",
           zIndex: 1,
-          height: "100%",        // take full height of parent
-          overflowY: "auto",     // ✅ THIS allows scrolling
+          height: "100%",
+          overflowY: "auto",
           padding: 2,
         }}
       >
@@ -236,7 +236,7 @@ const AccountDashboard = () => {
                   const Icon = item.icon;
                   return (
                     <div className="relative" key={i}>
-                      <Link to={item.path}>
+                      <Link to={item.link}> {/* ✅ Fixed: was item.path */}
                         {/* ICON BOX */}
                         <div
                           className="bg-white p-4 rounded-lg absolute left-16 top-12"

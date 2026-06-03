@@ -21,6 +21,8 @@ import {
 } from "@mui/material";
 import API_BASE_URL from "../apiConfig";
 import { SettingsContext } from "../App";
+import Unauthorized from "../components/Unauthorized";
+import LoadingOverlay from "../components/LoadingOverlay";
 
 const PAGE_SIZE = 100;
 
@@ -79,6 +81,81 @@ const AuditLogs = () => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, []);
 
+
+  const [userID, setUserID] = useState("");
+  const [user, setUser] = useState("");
+  const [userRole, setUserRole] = useState("");
+  const [hasAccess, setHasAccess] = useState(null);
+  const [canCreate, setCanCreate] = useState(false);
+  const [canEdit, setCanEdit] = useState(false);
+  const [canDelete, setCanDelete] = useState(false);
+
+  const pageId = 154;
+
+  const [employeeID, setEmployeeID] = useState("");
+
+  const getAuditHeaders = () => ({
+    headers: {
+      "x-employee-id": employeeID || localStorage.getItem("employee_id") || "",
+      "x-page-id": pageId,
+      "x-audit-actor-id": employeeID || localStorage.getItem("employee_id") || "",
+      "x-audit-actor-role": userRole || localStorage.getItem("role") || "registrar",
+    },
+  });
+
+  useEffect(() => {
+
+    const storedUser = localStorage.getItem("email");
+    const storedRole = localStorage.getItem("role");
+    const storedID = localStorage.getItem("person_id");
+    const storedEmployeeID = localStorage.getItem("employee_id");
+
+    if (storedUser && storedRole && storedID) {
+      setUser(storedUser);
+      setUserRole(storedRole);
+      setUserID(storedID);
+      setEmployeeID(storedEmployeeID);
+
+      if (storedRole === "registrar") {
+        checkAccess(storedEmployeeID);
+      } else {
+        window.location.href = "/login";
+      }
+    } else {
+      window.location.href = "/login";
+    }
+  }, []);
+
+  const checkAccess = async (employeeID) => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/page_access/${employeeID}/${pageId}`);
+      if (response.data && response.data.page_privilege === 1) {
+        setHasAccess(true);
+        setCanCreate(Number(response.data?.can_create) === 1);
+        setCanEdit(Number(response.data?.can_edit) === 1);
+        setCanDelete(Number(response.data?.can_delete) === 1);
+      } else {
+        setHasAccess(false);
+        setCanCreate(false);
+        setCanEdit(false);
+        setCanDelete(false);
+      }
+    } catch (error) {
+      console.error('Error checking access:', error);
+      setHasAccess(false);
+      setCanCreate(false);
+      setCanEdit(false);
+      setCanDelete(false);
+      if (error.response && error.response.data.message) {
+        console.log(error.response.data.message);
+      } else {
+        console.log("An unexpected error occurred.");
+      }
+      setLoading(false);
+    }
+  };
+
+
   const fetchLogs = useCallback(async (pageToLoad = page, replace = false) => {
     if (requestRef.current || (!replace && !hasMore)) return;
 
@@ -134,6 +211,15 @@ const AuditLogs = () => {
 
     return logs.slice(startIndex, endIndex);
   }, [logs, currentPage]);
+
+  if (loading || hasAccess === null) {
+    return <LoadingOverlay open={loading} message="Loading..." />;
+  }
+
+  if (!hasAccess) {
+    return <Unauthorized />;
+  }
+
 
   return (
     <Box
@@ -409,10 +495,10 @@ const AuditLogs = () => {
         )}
 
         <Box
- 
+
           sx={{
-            
-        
+
+
             border: `1px solid ${borderColor}`,
             backgroundColor: "#f8fafc",
             p: 2,
@@ -464,16 +550,16 @@ const AuditLogs = () => {
                   />
                 </Box>
 
-                    <Paper
-        elevation={0}
-        sx={{
-          p: 1.5,
-          border: `1px solid ${borderColor}`,
-          borderLeft: `4px solid ${severityStyle.border}`,
-          borderRadius: 1,
-          backgroundColor: index % 2 === 0 ? "white" : "lightgray",
-        }}
-      >
+                <Paper
+                  elevation={0}
+                  sx={{
+                    p: 1.5,
+                    border: `1px solid ${borderColor}`,
+                    borderLeft: `4px solid ${severityStyle.border}`,
+                    borderRadius: 1,
+                    backgroundColor: index % 2 === 0 ? "white" : "lightgray",
+                  }}
+                >
                   <Box display="flex" gap={1} flexWrap="wrap" alignItems="center" mb={0.75}>
                     <Chip
                       label={severityValue}
@@ -494,7 +580,7 @@ const AuditLogs = () => {
                       fontSize: 14,
                       fontWeight: 700,
                       color: "#1f2937",
-                 
+
                     }}
                   >
                     {log.email || "unknown"}
@@ -507,7 +593,7 @@ const AuditLogs = () => {
                       color: "#374151",
                       lineHeight: 1.45,
                       whiteSpace: "pre-line",
-         
+
                     }}
                   >
                     {log.message}
@@ -517,7 +603,7 @@ const AuditLogs = () => {
             );
           })}
 
-          <Box sx={{  }} />
+          <Box sx={{}} />
 
           {logs.length === 0 && !loading && (
             <Box sx={{ textAlign: "center", py: 8, color: "text.secondary" }}>
@@ -539,7 +625,7 @@ const AuditLogs = () => {
         </Box>
       </Paper>
 
-           <TableContainer
+      <TableContainer
         component={Paper}
         sx={{ width: "100%", border: `1px solid ${borderColor}` }}
       >

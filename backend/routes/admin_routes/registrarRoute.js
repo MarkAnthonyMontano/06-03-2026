@@ -219,7 +219,6 @@ router.post("/register_registrar", upload.single("profile_picture"), async (req,
 
     const file = req.file;
 
-    // 🧩 Validate required fields
     if (!employee_id || !last_name || !first_name || !email || !password || !access_level) {
       return res.status(400).json({ message: "All required fields must be filled" });
     }
@@ -269,7 +268,6 @@ router.post("/register_registrar", upload.single("profile_picture"), async (req,
 
     const personIdForRegistrar = registrar[0].latest_person_id;
 
-    // Save the selected curriculum id in the existing user_accounts.program_id column.
     await db3.query(
       `INSERT INTO user_accounts 
        (person_id, employee_id, last_name, middle_name, first_name, role, email, password, status, dprtmnt_id, profile_picture, access_level, program_id)
@@ -289,6 +287,12 @@ router.post("/register_registrar", upload.single("profile_picture"), async (req,
         Number(access_level),
         curriculumValue
       ]
+    );
+
+    // ✅ Force password change + disable OTP on first login
+    await db3.query(
+      `UPDATE user_accounts SET force_password_change = 1, require_otp = 0 WHERE employee_id = ? AND role = 'registrar'`,
+      [employee_id]
     );
 
     const [accessRows] = await db3.query(
@@ -332,6 +336,7 @@ router.post("/register_registrar", upload.single("profile_picture"), async (req,
     res.status(500).json({ message: "Internal Server Error" });
   }
 });
+
 // POST CREATION AND UPDATE OF PROFILE PICTURE
 router.put("/update_registrar/:id", upload.single("profile_picture"), async (req, res) => {
   const { id } = req.params;

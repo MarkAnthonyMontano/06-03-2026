@@ -101,12 +101,14 @@ const DepartmentManagement = () => {
     {
       label: "DEPARTMENT MANAGEMENT",
       items: [
-        { title: "SCHEDULE PLOTTING FORM", link: "/select_college", icon: EventNote, page_id: 53 },
-        { title: "DEPARTMENT SECTION PANEL", link: "/department_section_panel", icon: Apartment, page_id: 20 },
-        { title: "DEPARTMENT PANEL", link: "/department_registration", icon: Assignment, page_id: 21 },
-        { title: "DEPARTMENT ROOM PANEL", link: "/department_room", icon: MeetingRoom, page_id: 22 },
-        { title: "DEPARTMENT CURRICULUM PANEL", link: "/department_curriculum_panel", icon: MenuBook, page_id: 107 },
-        { title: "COLLEGE SCHEDULE PLOTTING FORM", link: "/college_schedule_plotting", icon: EventNote, page_id: 108 }, // ✅ updated icon
+        { title: "Schedule Plotting Form", link: "/select_college", icon: EventNote, page_id: 53 },
+        { title: "Department Section Panel", link: "/department_section_panel", icon: Apartment, page_id: 20 },
+        { title: "Department Panel", link: "/department_registration", icon: Assignment, page_id: 21 },
+        { title: "Department Room Panel", link: "/department_room", icon: MeetingRoom, page_id: 22 },
+        { title: "Department Section Tagging", link: "/department_section_tagging", icon: MeetingRoom, page_id: 149 },
+        { title: "Slot Monitoring Panel", link: "/section_slot_monitoring", icon: MeetingRoom, page_id: 123 },
+        { title: "Department Curriculum Panel", link: "/department_curriculum_panel", icon: MenuBook, page_id: 107 },
+        { title: "College Schedule Plotting", link: "/college_schedule_plotting", icon: EventNote, page_id: 108 },
       ],
     },
   ];
@@ -116,35 +118,35 @@ const DepartmentManagement = () => {
 
   if (!hasAccess) return <Unauthorized />;
 
- const backgroundImage = settings?.bg_image
-     ? `url(${API_BASE_URL}${settings.bg_image})`
-     : "linear-gradient(to right, #e0e0e0, #bdbdbd)"
- 
-   return (
-     <Box
-       sx={{
-         height: "calc(100vh - 100px)", // fixed viewport height
-         width: "100%",
-         backgroundImage,
-         backgroundRepeat: "no-repeat",
-         backgroundSize: "cover",
-         backgroundPosition: "center",
-         position: "relative",
-       }}
-     >
-       {/* Overlay */}
-       <Box
-         sx={{
-           position: "absolute",
-           inset: 0,
-         backgroundColor: "rgba(0, 0, 0, 0.1)",
-           backdropFilter: "blur(0.5px)",
-           WebkitBackdropFilter: "blur(0.5px)",
-           zIndex: 0,
-           pointerEvents: "none",
-         }}
-       />
- 
+  const backgroundImage = settings?.bg_image
+    ? `url(${API_BASE_URL}${settings.bg_image})`
+    : "linear-gradient(to right, #e0e0e0, #bdbdbd)"
+
+  return (
+    <Box
+      sx={{
+        height: "calc(100vh - 100px)", // fixed viewport height
+        width: "100%",
+        backgroundImage,
+        backgroundRepeat: "no-repeat",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        position: "relative",
+      }}
+    >
+      {/* Overlay */}
+      <Box
+        sx={{
+          position: "absolute",
+          inset: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.1)",
+          backdropFilter: "blur(0.5px)",
+          WebkitBackdropFilter: "blur(0.5px)",
+          zIndex: 0,
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Scrollable content */}
       <Box
         sx={{

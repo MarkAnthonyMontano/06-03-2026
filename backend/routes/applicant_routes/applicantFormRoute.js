@@ -340,7 +340,6 @@ router.post("/add-applicant", async (req, res) => {
   let person_id = null;
 
   try {
-
     if (!email || !password || !first_name || !last_name || !birthOfDate) {
       return res.status(400).json({ message: "Missing required fields" });
     }
@@ -356,13 +355,10 @@ router.post("/add-applicant", async (req, res) => {
       return res.status(400).json({ message: "Email already exists" });
     }
 
-
-
-    // ⭐ INSERT PERSON
     const [personResult] = await db.query(
       `INSERT INTO person_table
-      (campus, emailAddress, first_name, middle_name, last_name, birthOfDate, academicProgram, applyingAs, termsOfAgreement, current_step)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
+       (campus, emailAddress, first_name, middle_name, last_name, birthOfDate, academicProgram, applyingAs, termsOfAgreement, current_step)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
       [
         campus || 1,
         email.trim().toLowerCase(),
@@ -377,16 +373,17 @@ router.post("/add-applicant", async (req, res) => {
 
     person_id = personResult.insertId;
 
-    // ⭐ USER ACCOUNT
     await db.query(
       `INSERT INTO user_accounts (person_id, email, password, role, status)
        VALUES (?, ?, ?, 'applicant', 1)`,
       [person_id, email.trim().toLowerCase(), hashedPassword]
     );
 
-    // ------------------
-    // Applicant Numbering
-    // ------------------
+    // ✅ Force password change on first login
+    await db.query(
+      `UPDATE user_accounts SET force_password_change = 1 WHERE person_id = ? AND role = 'applicant'`,
+      [person_id]
+    );
 
     const [activeYearResult] = await db3.query(`
       SELECT yt.year_description, st.semester_id
@@ -412,13 +409,6 @@ router.post("/add-applicant", async (req, res) => {
       [applicant_number, person_id]
     );
 
-    // ------------------
-    // Applicant Status
-    // ------------------
-
-
-
-
     await db.query(
       `INSERT INTO person_status_table 
        (person_id, applicant_id, exam_status, requirements, residency, student_registration_status, exam_result, hs_ave, qualifying_result, interview_result)
@@ -432,10 +422,6 @@ router.post("/add-applicant", async (req, res) => {
       [null, applicant_number]
     );
 
-    // ------------------
-    // QR Code Generation
-    // ------------------
-
     const qrData = `${process.env.DB_HOST_LOCAL}:5173/examination_profile/${applicant_number}`;
     const qrData2 = `${process.env.DB_HOST_LOCAL}:5173/applicant_profile/${applicant_number}`;
 
@@ -445,7 +431,6 @@ router.post("/add-applicant", async (req, res) => {
     const qrPath = path.join(__dirname, "../../uploads/QrCodeGenerated", qrFilename);
     const qrPath2 = path.join(__dirname, "../../uploads/QrCodeGenerated", qrFilename2);
 
-    // generate QR codes
     await QRCode.toFile(qrPath, qrData, {
       color: { dark: "#000", light: "#FFF" },
       width: 300,
@@ -456,7 +441,6 @@ router.post("/add-applicant", async (req, res) => {
       width: 300,
     });
 
-    // save QR filename
     await db.query(
       "UPDATE applicant_numbering_table SET qr_code = ? WHERE applicant_number = ?",
       [qrFilename, applicant_number]
@@ -470,7 +454,6 @@ router.post("/add-applicant", async (req, res) => {
     });
 
   } catch (error) {
-
     if (person_id) {
       await db.query("DELETE FROM person_table WHERE person_id = ?", [person_id]);
     }
@@ -483,7 +466,6 @@ router.post("/add-applicant", async (req, res) => {
     });
   }
 });
-
 
 
 
